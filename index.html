@@ -551,8 +551,6 @@
         <div class="kv">
           <div class="kv-label">メール</div>
           <div class="kv-val" id="acc-email">-</div>
-          <div class="kv-label">ユーザーID</div>
-          <div class="kv-val" id="acc-uid">-</div>
         </div>
         <label for="acc-display-name">表示名</label>
         <input id="acc-display-name" type="text" placeholder="例：ゆき" />
@@ -740,7 +738,6 @@
 
     function renderAccountUI(user, me) {
       document.getElementById("acc-email").textContent = user?.email || "-";
-      document.getElementById("acc-uid").textContent = user?.id || "-";
       document.getElementById("acc-count-badge").textContent = `交換実績 ${me?.completed_count ?? 0}`;
       const myRating = user ? ratingMap.get(user.id) : null;
       document.getElementById("acc-rating-summary").innerHTML = myRating
