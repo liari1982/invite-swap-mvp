@@ -6,170 +6,110 @@
   <link rel="icon" href="data:," />
   <title>新規登録｜枠チェン</title>
   <style>
-    :root {
-      --bg: #f6f7f9;
-      --surface: #ffffff;
-      --ink: #222222;
-      --muted: #666666;
-      --line: #e2e5ea;
-      --brand: #d92b3a;
-      --brand-soft: #fdf2f3;
-      --radius: 8px;
+    :root{
+      --bg:#f4f2fb; --surface:#ffffff; --ink:#23203d; --muted:#6f6b8a; --line:#e7e3f5;
+      --violet:#6c4cf1; --coral:#ff5a76; --amber:#ffb020;
+      --grad:linear-gradient(120deg,var(--violet),var(--coral));
+      --brand:var(--violet); --brand-soft:#f1edff; --radius:20px;
+      --shadow:0 14px 36px rgba(60,45,140,.13),0 2px 6px rgba(60,45,140,.06);
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.5;
-    }
-    header {
-      background: var(--surface);
-      border-bottom: 2px solid var(--brand);
-    }
-    .header-inner {
-      max-width: 560px;
-      margin: 0 auto;
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .logo {
-      font-size: 19px;
-      font-weight: 800;
-      color: var(--brand);
-      text-decoration: none;
-    }
-    .back-link {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--ink);
-      text-decoration: none;
-    }
-    main {
-      max-width: 560px;
-      margin: 24px auto 48px;
-      padding: 0 16px;
-    }
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 18px;
-    }
-    .panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 14px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--line);
-    }
-    .panel-title {
-      font-size: 16px;
-      font-weight: 800;
-      margin: 0;
-    }
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
-      margin: 10px 0 4px;
-    }
-    input, button {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 6px;
-      border: 1px solid #cfd4dc;
-      background: var(--surface);
-      color: var(--ink);
-      font-size: 14px;
-    }
-    button.primary {
-      margin-top: 14px;
-      background: var(--brand);
-      border-color: var(--brand);
-      color: #fff;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    button.secondary {
-      margin-top: 8px;
-      background: #f1f3f5;
-      color: var(--ink);
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .notice {
-      background: var(--brand-soft);
-      border: 1px solid #f3c2c7;
-      border-radius: 6px;
-      padding: 10px 12px;
-      font-size: 12.5px;
-      color: var(--ink);
-      margin-bottom: 12px;
-    }
-    .status {
-      margin-top: 10px;
-      font-size: 13px;
-      color: var(--muted);
-      min-height: 1.4em;
-    }
-    .footer-link {
-      margin-top: 14px;
-      text-align: center;
-      font-size: 13px;
-    }
-    .footer-link a {
-      color: var(--brand);
-      font-weight: 700;
-      text-decoration: none;
-    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;
+      background:radial-gradient(800px 420px at 115% -60px,#ffe3ec 0,transparent 60%),radial-gradient(700px 380px at -20% 0,#e3ddff 0,transparent 55%),var(--bg);
+      color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
+    header{background:rgba(35,32,61,.92);backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(35,32,61,.25)}
+    .header-inner{max-width:560px;margin:0 auto;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .logo{font-size:20px;font-weight:900;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:9px}
+    .logo-mark{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:var(--grad);font-size:18px;box-shadow:0 4px 12px rgba(255,90,118,.45)}
+    .logo small{display:block;font-size:10px;font-weight:700;color:#c9c3ea;letter-spacing:.14em}
+    .back-link{font-size:13px;font-weight:800;color:#e9e5ff;text-decoration:none}
+    main{max-width:560px;margin:26px auto 56px;padding:0 14px}
+    .hero{text-align:center;margin-bottom:18px}
+    .hero h1{font-size:clamp(23px,6vw,30px);font-weight:900;margin:0 0 6px;line-height:1.35}
+    .hero h1 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .hero p{margin:0;color:var(--muted);font-size:14px}
+    .steps{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:14px}
+    .steps span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;color:#4c3a9e;box-shadow:0 3px 10px rgba(60,45,140,.07)}
+    .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px 22px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+    .panel::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--grad)}
+    label{display:block;font-size:13px;font-weight:800;color:var(--ink);margin:16px 0 6px}
+    label .opt{color:var(--muted);font-weight:700;font-size:11.5px;margin-left:5px}
+    .hint{font-size:12px;color:var(--muted);margin:5px 2px 0}
+    input,button{width:100%;padding:13px 15px;border-radius:13px;border:1.5px solid #d9d3ef;background:#fbfaff;color:var(--ink);font-size:16px;font-family:inherit;transition:border-color .15s,box-shadow .15s}
+    input:focus{outline:none;border-color:var(--violet);box-shadow:0 0 0 4px rgba(108,76,241,.15);background:#fff}
+    input[aria-invalid="true"]{border-color:#f43f5e;box-shadow:0 0 0 4px rgba(244,63,94,.13)}
+    .pw-wrap{position:relative}
+    .pw-wrap input{padding-right:66px}
+    .pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:auto;padding:7px 11px;font-size:12px;font-weight:800;border:none;background:#efeaff;color:#5b34d6;border-radius:9px;cursor:pointer}
+    button{font-weight:800;cursor:pointer}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    button.primary{margin-top:22px;background:var(--grad);border:none;color:#fff;font-size:16px;padding:15px;box-shadow:0 10px 22px rgba(255,90,118,.34)}
+    button.primary:active{transform:translateY(1px)}
+    button.secondary{margin-top:10px;background:#f1eefc;border-color:#ddd5f7;color:#4c3a9e}
+    .notice{background:#fffdf4;border:1px solid #ffe9b8;border-left:5px solid var(--amber);border-radius:13px;padding:11px 14px;font-size:12.5px;color:#6b5a1e}
+    .status{margin-top:14px;font-size:13.5px;border-radius:13px;min-height:0}
+    .status:not(:empty){padding:12px 14px;background:#f1eefc;color:#4c3a9e}
+    .status.is-error:not(:empty){background:#fff1f2;color:#9f1239}
+    .status.is-success:not(:empty){background:#e6f8ee;color:#14743c}
+    .resend-box{margin-top:14px;background:#fbfaff;border:1.5px dashed #c9bdf5;border-radius:14px;padding:14px;font-size:13px;color:var(--muted)}
+    .resend-box strong{color:var(--ink)}
+    .footer-link{margin-top:18px;text-align:center;font-size:13.5px;color:var(--muted)}
+    .footer-link a{color:var(--violet);font-weight:800;text-decoration:none}
+    .hidden{display:none!important}
   </style>
 </head>
 <body>
   <header>
     <div class="header-inner">
-      <a class="logo" href="./index.html">枠チェン</a>
-      <a class="back-link" href="./index.html">← ログイン画面へ</a>
+      <a class="logo" href="./index.html"><span class="logo-mark" aria-hidden="true">⇄</span><span>枠チェン<small>WAKU-CHEN</small></span></a>
+      <a class="back-link" href="./index.html">← ログインへ</a>
     </div>
   </header>
 
   <main>
+    <div class="hero">
+      <h1>枠チェンに<span class="grad">登録</span>して、<br />行きたいワンマンを探そう</h1>
+      <p>登録はメールアドレスとパスワードだけ。1分ほどで終わります。</p>
+      <div class="steps"><span>1. 入力する</span><span>2. 確認メールを開く</span><span>3. ログインして探す</span></div>
+    </div>
+
     <section class="panel">
-      <div class="panel-head">
-        <h1 class="panel-title">新規登録</h1>
-        <span style="font-size:12px; color:#666;">アカウント作成</span>
-      </div>
-
       <div class="notice">
-        登録後、メール確認が必要な設定の場合は受信トレイ（迷惑メール含む）を確認してください。連打すると429制限になることがあります。
+        登録ボタンを押すと<strong>確認メール</strong>が届きます。メール内のリンクを開くまで登録は完了しません（迷惑メールフォルダも確認してください）。連打すると送信制限（429）になるので、1回だけ押してください。
       </div>
 
-      <label for="signup-email">メールアドレス</label>
-      <input id="signup-email" type="email" autocomplete="email" placeholder="example@mail.com" />
+      <form id="signup-form" novalidate>
+        <label for="signup-email">メールアドレス</label>
+        <input id="signup-email" type="email" autocomplete="email" inputmode="email" placeholder="example@mail.com" />
+        <p class="hint">確認メールが届くアドレスを入力してください。</p>
 
-      <label for="signup-password">パスワード（6文字以上）</label>
-      <input id="signup-password" type="password" autocomplete="new-password" placeholder="6文字以上" />
+        <label for="signup-password">パスワード</label>
+        <div class="pw-wrap">
+          <input id="signup-password" type="password" autocomplete="new-password" placeholder="6文字以上" />
+          <button class="pw-toggle" id="btn-toggle-password" type="button" aria-label="パスワードを表示">表示</button>
+        </div>
+        <p class="hint">6文字以上。英字と数字を混ぜると安全です。</p>
 
-      <label for="signup-name">表示名（任意）</label>
-      <input id="signup-name" type="text" placeholder="例：りあり" />
+        <label for="signup-name">表示名<span class="opt">任意・あとから変更可</span></label>
+        <input id="signup-name" type="text" autocomplete="nickname" placeholder="例：りあり" />
 
-      <label for="signup-handle">XのID（任意・@なし）</label>
-      <input id="signup-handle" type="text" placeholder="例：liari_live" />
+        <label for="signup-handle">XのID<span class="opt">任意・@なし</span></label>
+        <input id="signup-handle" type="text" autocomplete="off" placeholder="例：liari_live" />
 
-      <button class="primary" id="btn-signup" type="button">新規登録する</button>
-      <button class="secondary" id="btn-go-login" type="button">すでに登録済みの方はログインへ</button>
+        <button class="primary" id="btn-signup" type="submit">確認メールを送って登録する</button>
+        <button class="secondary" id="btn-go-login" type="button">すでに登録済みの方はログインへ</button>
+      </form>
 
-      <div class="status" id="signup-status"></div>
+      <div class="status" id="signup-status" role="status" aria-live="polite"></div>
+
+      <div class="resend-box hidden" id="resend-box">
+        <strong>確認メールが届かないとき</strong><br />
+        迷惑メールフォルダを確認しても届いていない場合は、再送できます（再送は60秒に1回まで）。
+        <button class="secondary" id="btn-resend" type="button">確認メールを再送する</button>
+      </div>
 
       <div class="footer-link">
-        <a href="./index.html">募集一覧・ログイン画面に戻る</a>
+        <a href="./index.html">募集一覧に戻る（閲覧はログイン不要）</a>
       </div>
     </section>
   </main>
@@ -184,72 +124,160 @@
 
     const statusEl = document.getElementById("signup-status");
     const btnSignup = document.getElementById("btn-signup");
+    const resendBox = document.getElementById("resend-box");
+    const btnResend = document.getElementById("btn-resend");
+    const indexUrl = () => new URL("./index.html", window.location.href).href;
+    const emailLooksValid = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+    function setMsg(text, kind = "") {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (kind ? " is-" + kind : "");
+    }
+    function jpAuthError(error) {
+      const msg = String(error?.message || "");
+      if (error?.status === 429 || /rate limit|too many/i.test(msg))
+        return "送信回数の上限に達しています。しばらく時間をおいてから、1回だけお試しください。すでに確認メールが届いている場合は、そのリンクを開けば登録できます。";
+      if (/user already registered|already been registered/i.test(msg))
+        return "このメールアドレスはすでに登録されています。ログイン画面からログインしてください。パスワードを忘れた場合は、ログイン画面の「パスワードを忘れた方」から再設定できます。";
+      if (/invalid email|unable to validate email/i.test(msg))
+        return "メールアドレスの形式が正しくありません。入力内容を確認してください。";
+      if (/password should be at least|weak password/i.test(msg))
+        return "パスワードは6文字以上で入力してください。";
+      if (/signups not allowed|signup.*disabled/i.test(msg))
+        return "現在、新規登録は受け付けていません。時間をおいてお試しください。";
+      if (/failed to fetch|network/i.test(msg))
+        return "通信に失敗しました。電波の良い場所でもう一度お試しください。";
+      return "登録エラーが発生しました（" + msg + "）。時間をおいてもう一度お試しください。";
+    }
 
     document.getElementById("btn-go-login").onclick = () => {
       location.href = "./index.html";
     };
+    document.getElementById("btn-toggle-password").onclick = (e) => {
+      const input = document.getElementById("signup-password");
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      e.currentTarget.textContent = show ? "隠す" : "表示";
+    };
 
-    btnSignup.onclick = async () => {
+    let resendTimer = null;
+    function startResendCooldown() {
+      let left = 60;
+      btnResend.disabled = true;
+      btnResend.textContent = `確認メールを再送する（あと${left}秒）`;
+      clearInterval(resendTimer);
+      resendTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(resendTimer);
+          btnResend.disabled = false;
+          btnResend.textContent = "確認メールを再送する";
+        } else {
+          btnResend.textContent = `確認メールを再送する（あと${left}秒）`;
+        }
+      }, 1000);
+    }
+
+    btnResend.onclick = async () => {
       const email = document.getElementById("signup-email").value.trim();
-      const password = document.getElementById("signup-password").value;
-      const displayName = document.getElementById("signup-name").value.trim();
-      const xHandle = document.getElementById("signup-handle").value.replace(/^@/, "").trim();
+      if (!emailLooksValid(email)) return setMsg("再送先のメールアドレスを入力してください。", "error");
+      btnResend.disabled = true;
+      try {
+        const { error } = await supabase.auth.resend({
+          type: "signup", email, options: { emailRedirectTo: indexUrl() }
+        });
+        if (error) {
+          setMsg(jpAuthError(error), "error");
+          btnResend.disabled = false;
+          return;
+        }
+        setMsg("確認メールを再送しました。受信トレイ（迷惑メールフォルダ含む）を確認し、リンクを開いてください。届くまで数分かかることがあります。", "success");
+        startResendCooldown();
+      } catch (err) {
+        setMsg(jpAuthError(err), "error");
+        btnResend.disabled = false;
+      }
+    };
 
-      if (!email || !password) {
-        statusEl.textContent = "メールアドレスとパスワードを入力してください。";
-        return;
+    document.getElementById("signup-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailEl = document.getElementById("signup-email");
+      const pwEl = document.getElementById("signup-password");
+      const email = emailEl.value.trim();
+      const password = pwEl.value;
+      const displayName = document.getElementById("signup-name").value.trim();
+      const xHandle = document.getElementById("signup-handle").value.replace(/^@+/, "").trim();
+
+      emailEl.removeAttribute("aria-invalid");
+      pwEl.removeAttribute("aria-invalid");
+      if (!emailLooksValid(email)) {
+        emailEl.setAttribute("aria-invalid", "true");
+        emailEl.focus();
+        return setMsg("メールアドレスを正しく入力してください（例：example@mail.com）。", "error");
       }
       if (password.length < 6) {
-        statusEl.textContent = "パスワードは6文字以上で入力してください。";
-        return;
+        pwEl.setAttribute("aria-invalid", "true");
+        pwEl.focus();
+        return setMsg("パスワードは6文字以上で入力してください。", "error");
       }
 
       btnSignup.disabled = true;
-      statusEl.textContent = "登録処理中...";
-
-      const redirectTo = new URL("./index.html", window.location.href).href;
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: redirectTo,
-          data: {
-            display_name: displayName || null,
-            x_handle: xHandle || null
+      btnSignup.textContent = "送信中…";
+      setMsg("登録処理中です。このままお待ちください。");
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: indexUrl(),
+            data: {
+              display_name: displayName || null,
+              x_handle: xHandle || null
+            }
           }
+        });
+
+        if (error) {
+          setMsg(jpAuthError(error), "error");
+          if (error.status === 429) resendBox.classList.remove("hidden");
+          return;
         }
-      });
 
-      if (error) {
-        statusEl.textContent =
-          error.status === 429
-            ? "送信回数の上限（429）に達しています。時間をおいて1回だけお試しください。"
-            : "登録エラー: " + error.message;
+        // すでに登録済みのメールでは、Supabaseはエラーにせず identities が空の user を返す
+        const alreadyRegistered =
+          data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0;
+        if (alreadyRegistered) {
+          setMsg("このメールアドレスはすでに登録されています。確認が済んでいればログインできます。確認メールを開いていない場合は、下の再送ボタンから送り直してください。パスワードを忘れた場合はログイン画面から再設定できます。", "error");
+          resendBox.classList.remove("hidden");
+          return;
+        }
+
+        if (data?.user && data?.session && (displayName || xHandle)) {
+          await supabase
+            .from("users")
+            .update({
+              ...(displayName ? { display_name: displayName } : {}),
+              ...(xHandle ? { x_handle: xHandle } : {})
+            })
+            .eq("id", data.user.id);
+        }
+
+        if (data?.session) {
+          setMsg("登録が完了しました。募集一覧へ移動します…", "success");
+          setTimeout(() => { location.href = "./index.html"; }, 900);
+        } else {
+          pwEl.value = "";
+          setMsg(`確認メールを ${email} に送信しました。メール内のリンクを開くと登録が完了します。届かない場合は迷惑メールフォルダを確認し、それでもなければ下のボタンで再送してください。`, "success");
+          resendBox.classList.remove("hidden");
+          startResendCooldown();
+        }
+      } catch (err) {
+        setMsg(jpAuthError(err), "error");
+      } finally {
         btnSignup.disabled = false;
-        return;
+        btnSignup.textContent = "確認メールを送って登録する";
       }
-
-      // セッションが即座に発行された場合は public.users も更新を試みる
-      if (data?.user && data?.session && (displayName || xHandle)) {
-        await supabase
-          .from("users")
-          .update({
-            ...(displayName ? { display_name: displayName } : {}),
-            ...(xHandle ? { x_handle: xHandle } : {})
-          })
-          .eq("id", data.user.id);
-      }
-
-      statusEl.textContent = data?.session
-        ? "登録が完了しました。ログイン画面へ移動します..."
-        : "登録リクエストを送信しました。確認メールが届いているか確認してください。";
-
-      if (data?.session) {
-        setTimeout(() => { location.href = "./index.html"; }, 900);
-      } else {
-        btnSignup.disabled = false;
-      }
-    };
+    });
   </script>
 </body>
 </html>
