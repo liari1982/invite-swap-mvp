@@ -477,7 +477,7 @@
                 <button class="primary" id="btn-send" type="button" style="flex:0 0 88px;">送信</button>
               </div>
               <label class="attach-label" for="chat-image">画像を添付</label>
-              <input id="chat-image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" />
+              <input id="chat-image" type="file" accept="image/*" class="hidden" />
               <div id="chat-image-preview"></div>
             </div>
             <div class="match-section">
@@ -725,16 +725,99 @@
       }
     }
 
+    // 画像はアップロード前にブラウザ側で圧縮する。
+    // iPhone写真はHEIC形式や10MB超が多く、そのままではバケットの制限
+    // （JPEG/PNG/WebP/GIF・10MB）に弾かれるため、canvasでJPEG化＋縮小する。
+    // 長辺1920px・品質0.85なら親番号スクショの文字も読める。
+    const IMAGE_INPUT_MAX_BYTES = 50 * 1024 * 1024;
+    const IMAGE_KEEP_BYTES = 1536 * 1024; // これ以下で小さい画像は無変換で送る
+
+    function isImageFile(file) {
+      return !!file && (/^image\//.test(file.type || "") || /\.(heic|heif|jpg|jpeg|png|webp|gif|bmp|avif)$/i.test(file.name || ""));
+    }
+
+    async function decodeImage(file) {
+      // createImageBitmapはEXIFの向きを反映できる。HEICもSafariでは読めることが多い
+      if (window.createImageBitmap) {
+        try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) { /* 下のimg方式へ */ }
+      }
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return img;
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    }
+
+    // 圧縮してJPEGのFileを返す。小さいJPEG/PNG/WebP/GIFはそのまま返す
+    async function compressImage(file, maxEdge = 1920) {
+      if (!isImageFile(file))
+        throw new Error("画像ファイルを選んでください");
+      if (file.size > IMAGE_INPUT_MAX_BYTES)
+        throw new Error("画像が大きすぎます（50MBまで）。スクリーンショットを撮って送ってください");
+      const keepable = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type);
+      let bmp;
+      try {
+        bmp = await decodeImage(file);
+      } catch (e) {
+        if (keepable && file.size <= MESSAGE_IMAGE_MAX_BYTES) return file;
+        throw new Error("この形式の画像は送れません。スクリーンショットを撮って送ってください");
+      }
+      const w = bmp.naturalWidth || bmp.width, h = bmp.naturalHeight || bmp.height;
+      if (keepable && file.size <= IMAGE_KEEP_BYTES && Math.max(w, h) <= maxEdge) {
+        if (bmp.close) bmp.close();
+        return file;
+      }
+      // 目標3MB以下になるまで、長辺と品質を段階的に下げる
+      let edge = maxEdge, quality = 0.85, blob = null;
+      for (let i = 0; i < 4; i++) {
+        const scale = Math.min(1, edge / Math.max(w, h));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff"; // 透過部分が黒くならないように
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", quality));
+        if (!blob) break;
+        if (blob.size <= 3 * 1024 * 1024) break;
+        edge = Math.round(edge * 0.75);
+        quality = Math.max(0.6, quality - 0.1);
+      }
+      if (bmp.close) bmp.close();
+      if (!blob) throw new Error("画像の圧縮に失敗しました。スクリーンショットを撮って送ってください");
+      const name = (file.name || "image").replace(/\.[^.]*$/, "") + ".jpg";
+      return new File([blob], name, { type: "image/jpeg" });
+    }
+
+    function jpUploadError(error) {
+      const msg = String(error?.message || "");
+      if (/bucket not found/i.test(msg))
+        return "画像送信の準備がまだ完了していません（管理者設定待ちです）";
+      if (/payload too large|exceeded the maximum|file size/i.test(msg))
+        return "画像が大きすぎて送れませんでした。スクリーンショットを撮って送ってください";
+      if (/mime type|invalid.*type|not supported/i.test(msg))
+        return "この形式の画像は送れません。スクリーンショットを撮って送ってください";
+      if (/failed to fetch|network/i.test(msg))
+        return "通信に失敗しました。電波の良い場所でもう一度お試しください";
+      return "画像アップロードエラー: " + msg;
+    }
+
     async function uploadPostImage(file) {
       if (!file || !currentUser) return null;
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const compressed = await compressImage(file, 1600);
+      const ext = (compressed.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
       const path = `${currentUser.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
 
       const { error } = await supabase.storage
         .from("post-images")
-        .upload(path, file, { upsert: false });
+        .upload(path, compressed, { upsert: false, contentType: compressed.type });
 
-      if (error) throw new Error("画像アップロードエラー: " + error.message);
+      if (error) throw new Error(jpUploadError(error));
 
       const { data } = supabase.storage.from("post-images").getPublicUrl(path);
       return data.publicUrl;
@@ -743,15 +826,8 @@
     // メッセージ画像: 非公開バケット message-images に保存し、表示は署名付きURLのみ。
     // パスは 送信者ID/UUID.拡張子。一斉送信では同じパスを全員分の行に入れ、
     // 閲覧可否はStorageポリシーが「そのパスを参照するメッセージの当事者か」で判定する。
+    // 添付時に圧縮済みのFileを受け取る前提（compressImage）。
     const MESSAGE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
-    function validateMessageImage(file) {
-      if (!file) return null;
-      if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type))
-        return "画像はJPEG・PNG・WebP・GIF形式で添付してください";
-      if (file.size > MESSAGE_IMAGE_MAX_BYTES)
-        return "画像は10MBまで添付できます";
-      return null;
-    }
 
     async function uploadMessageImage(file) {
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
@@ -759,11 +835,7 @@
       const { error } = await supabase.storage
         .from("message-images")
         .upload(path, file, { upsert: false, contentType: file.type });
-      if (error) {
-        if (/bucket not found/i.test(error.message || ""))
-          throw new Error("画像送信の準備がまだ完了していません（管理者設定待ちです）");
-        throw new Error("画像アップロードエラー: " + error.message);
-      }
+      if (error) throw new Error(jpUploadError(error));
       return path;
     }
 
@@ -785,8 +857,25 @@
       btn.className = "secondary";
       btn.textContent = "取り消し";
       btn.onclick = () => { URL.revokeObjectURL(url); onClear(); };
-      wrap.append(img, btn);
+      const size = document.createElement("span");
+      size.className = "muted";
+      size.textContent = file.size >= 1024 * 1024
+        ? (file.size / 1024 / 1024).toFixed(1) + "MB"
+        : Math.max(1, Math.round(file.size / 1024)) + "KB";
+      wrap.append(img, size, btn);
       container.appendChild(wrap);
+    }
+
+    // 添付された画像を圧縮してから保持する。失敗したら理由をそのまま伝える
+    async function prepareAttachedImage(file, previewEl) {
+      if (!file) return null;
+      if (previewEl) previewEl.innerHTML = '<div class="muted" style="margin:6px 0">画像を圧縮中...</div>';
+      try {
+        return await compressImage(file);
+      } catch (e) {
+        if (previewEl) previewEl.innerHTML = "";
+        throw e;
+      }
     }
 
     async function deletePost(postId) {
@@ -1532,7 +1621,7 @@
             </div>
             <div class="meta">送信先：${esc(names)}</div>
             <textarea data-broadcast-input="${postId}" placeholder="例：親番号は〇〇です。集合は17:30に上手扉前でお願いします。">${esc(drafts.get(postId) || "")}</textarea>
-            <label class="attach-label">画像を添付<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-broadcast-image="${postId}" /></label>
+            <label class="attach-label">画像を添付<input type="file" accept="image/*" class="hidden" data-broadcast-image="${postId}" /></label>
             <div data-broadcast-preview></div>
             <div style="margin-top:8px;">
               <button class="primary" type="button" data-broadcast-send="${postId}" style="width:auto; padding:8px 16px;">${ms.length}人に一斉送信</button>
@@ -1553,11 +1642,16 @@
           showPreview();
         });
         showPreview();
-        card.querySelector("[data-broadcast-image]").onchange = (e) => {
+        card.querySelector("[data-broadcast-image]").onchange = async (e) => {
           const file = e.target.files?.[0] || null;
-          const err = validateMessageImage(file);
-          if (err) { alert(err); e.target.value = ""; return; }
-          if (file) broadcastImageFiles.set(postId, file);
+          if (!file) return;
+          try {
+            broadcastImageFiles.set(postId, await prepareAttachedImage(file, preview));
+          } catch (err) {
+            broadcastImageFiles.delete(postId);
+            alert(err.message);
+          }
+          e.target.value = "";
           showPreview();
         };
       });
@@ -1864,7 +1958,7 @@
       }
       const file = document.getElementById("post_image").files[0];
 
-      postStatus.textContent = file ? "画像をアップロード中..." : "投稿中...";
+      postStatus.textContent = file ? "画像を圧縮・アップロード中..." : "投稿中...";
       let imageUrl = null;
       try {
         if (file) imageUrl = await uploadPostImage(file);
@@ -1930,11 +2024,16 @@
     document.getElementById("btn-toggle-cancel").onclick = toggleCancelAgreement;
     document.getElementById("btn-send").onclick = sendMessage;
     document.getElementById("btn-close-match").onclick = closeMatch;
-    document.getElementById("chat-image").onchange = (e) => {
+    document.getElementById("chat-image").onchange = async (e) => {
       const file = e.target.files?.[0] || null;
-      const err = validateMessageImage(file);
-      if (err) { alert(err); e.target.value = ""; return; }
-      chatImageFile = file;
+      if (!file) return;
+      try {
+        chatImageFile = await prepareAttachedImage(file, document.getElementById("chat-image-preview"));
+      } catch (err) {
+        chatImageFile = null;
+        alert(err.message);
+      }
+      e.target.value = "";
       renderImagePreview(document.getElementById("chat-image-preview"), chatImageFile, () => {
         chatImageFile = null;
         document.getElementById("chat-image").value = "";
