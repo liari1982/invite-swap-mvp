@@ -408,7 +408,7 @@
       </div>
     </section>
 <div class="notice">
-      チケット転売・決済仲介は行いません。自分の招待枠と交換する「交換申請」と、いつも助けられている人への「招待を受ける」の2つの形があります。双方の合意が完了するとメッセージができるようになります。実績は、当日の評価で良い・普通を受けると加算されます。
+      チケット転売・決済仲介は行いません。自分の招待枠と交換する「交換申請」と、交換なしで参加する「招待を受ける」の2つの形があります。双方の合意が完了するとメッセージができるようになります。実績は、当日の評価で良い・普通を受けると加算されます。
     </div>
 
     <section class="panel" id="auth-box">
@@ -1350,7 +1350,7 @@
             </div>`
           : "";
         const sharedNoteHtml = (sharedPostId && p.id === sharedPostId)
-          ? `<div class="shared-invite-note">${esc(author?.display_name || "ユーザー")}さんからの招待です<small>自分の招待枠と交換するなら「交換申請」、恩返しで参加するなら「招待を受ける」を選んでください。</small></div>`
+          ? `<div class="shared-invite-note">${esc(author?.display_name || "ユーザー")}さんからの招待です<small>自分の招待枠と交換するなら「交換申請」、交換なしで参加するなら「招待を受ける」を選んでください。</small></div>`
           : "";
 
         const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
