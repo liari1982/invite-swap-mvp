@@ -302,7 +302,7 @@
       </div>
     </section>
 <div class="notice">
-      チケット転売・決済仲介は行いません。参加したいライブを選んだあと、双方の合意が完了するとメッセージができるようになります。実績は当日にお互いが評価を送信したときに加算されます。
+      チケット転売・決済仲介は行いません。参加したいライブを選んだあと、双方の合意が完了するとメッセージができるようになります。実績は、当日の評価で良い・普通を受けると加算されます。
     </div>
 
     <section class="panel" id="auth-box">
@@ -443,7 +443,7 @@
               </div>
             </div>
             <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
-              <strong style="font-size:13px;">当日評価（双方送信で完了＆実績加算）</strong>
+              <strong style="font-size:13px;">当日評価（良い・普通で実績加算）</strong>
               <div class="row" style="margin-top:6px;">
                 <select id="review-rating">
                   <option value="good">良い（問題なく交換できた）</option>
@@ -1291,29 +1291,9 @@
 
       if (error) return alert("評価送信エラー: " + error.message);
       activeMatch = data;
-
-      if (bothReviewed && !prev.counted_for_completion) {
-        const partnerId = isHost ? activeMatch.guest_id : activeMatch.host_id;
-        for (const uid of [currentUser.id, partnerId]) {
-          const { data: uRow } = await supabase
-            .from("users")
-            .select("completed_count")
-            .eq("id", uid)
-            .single();
-          const nextCount = (uRow?.completed_count ?? 0) + 1;
-          await supabase
-            .from("users")
-            .update({ completed_count: nextCount })
-            .eq("id", uid);
-        }
-        const { data: countedMatch } = await supabase
-          .from("matches")
-          .update({ agreement: { ...nextAgreement, counted_for_completion: true } })
-          .eq("id", activeMatch.id)
-          .select()
-          .single();
-        if (countedMatch) activeMatch = countedMatch;
-      }
+      // 実績の加算はDBトリガー(007)が行う。相手から受けた評価が
+      // 良い・普通の人だけ +1 され、クライアント側では加算しない
+      // (二重カウント防止)。
 
       setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
       renderAgreementUI(activeMatch);
