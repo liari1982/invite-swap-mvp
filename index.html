@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>招待交換MVP（試作）</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+    .box { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; border-radius: 6px; }
+    input, select, button { padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+    .card { border: 1px solid #ddd; padding: 10px; margin-top: 8px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>ワンマン招待交換（試作）</h1>
+
+  <div class="box" id="auth-box">
+    <strong>ログイン / 新規登録</strong>
+    <input id="email" type="email" placeholder="メールアドレス" />
+    <input id="password" type="password" placeholder="パスワード（6文字以上）" />
+    <button id="btn-signup">新規登録</button>
+    <button id="btn-login">ログイン</button>
+    <button id="btn-logout" style="display:none;">ログアウト</button>
+    <div id="auth-status"></div>
+  </div>
+
+  <div class="box" id="post-box" style="display:none;">
+    <strong>募集を出す</strong>
+    <input id="offer_group" placeholder="出す側（Aグループ）" />
+    <input id="want_group" placeholder="求める側（Bグループ or 同日相談）" />
+    <input id="event_date" type="date" />
+    <input id="venue" placeholder="会場" />
+    <input id="benefit_summary" placeholder="招待特典（例：写メ券）" />
+    <select id="ticket_policy">
+      <option value="negotiable">チケット代：要相談</option>
+      <option value="self_pay">チケット代：自己負担</option>
+      <option value="host_pay">チケット代：招待側負担</option>
+    </select>
+    <button id="btn-post">投稿する</button>
+  </div>
+
+  <div class="box">
+    <strong>募集一覧</strong>
+    <button id="btn-reload">更新</button>
+    <div id="posts-list"></div>
+  </div>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const supabase = createClient(
+      "https://rymoxvwmcnxfrqgpjycz.supabase.co",
+      "sb_publishable_U7TMds9urpTTvvWbbQCXhA_Q92f9y0t"
+    );
+
+    const authStatus = document.getElementById("auth-status");
+    const postBox = document.getElementById("post-box");
+    const btnLogout = document.getElementById("btn-logout");
+    const postsList = document.getElementById("posts-list");
+
+    async function refreshSession() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        authStatus.textContent = "ログイン中: " + user.email;
+        postBox.style.display = "block";
+        btnLogout.style.display = "block";
+      } else {
+        authStatus.textContent = "未ログイン（閲覧のみ可）";
+        postBox.style.display = "none";
+        btnLogout.style.display = "none";
+      }
+    }
+
+    async function loadPosts() {
+      const { data, error } = await supabase
+        .from("posts")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) {
+        postsList.textContent = "読み込みエラー: " + error.message;
+        return;
+      }
+      postsList.innerHTML = (data || []).map(p => `
+        <div class="card">
+          <div><strong>${p.offer_group}</strong> ↔ <strong>${p.want_group}</strong></div>
+          <div>${p.event_date} / ${p.venue}</div>
+          <div>特典: ${p.benefit_summary}（${p.ticket_policy}）</div>
+        </div>
+      `).join("") || "まだ募集はありません";
+    }
+
+    document.getElementById("btn-signup").onclick = async () => {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      const { error } = await supabase.auth.signUp({ email, password });
+      authStatus.textContent = error ? error.message : "登録完了（メール確認が必要な場合があります）";
+      refreshSession();
+    };
+
+    document.getElementById("btn-login").onclick = async () => {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      authStatus.textContent = error ? error.message : "ログインしました";
+      refreshSession();
+    };
+
+    btnLogout.onclick = async () => {
+      await supabase.auth.signOut();
+      refreshSession();
+    };
+
+    document.getElementById("btn-post").onclick = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return alert("ログインしてください");
+      const payload = {
+        author_id: user.id,
+        offer_group: document.getElementById("offer_group").value,
+        want_group: document.getElementById("want_group").value,
+        event_date: document.getElementById("event_date").value,
+        venue: document.getElementById("venue").value,
+        benefit_summary: document.getElementById("benefit_summary").value,
+        ticket_policy: document.getElementById("ticket_policy").value,
+      };
+      const { error } = await supabase.from("posts").insert(payload);
+      if (error) return alert("投稿エラー: " + error.message);
+      loadPosts();
+    };
+
+    document.getElementById("btn-reload").onclick = loadPosts;
+
+    await refreshSession();
+    await loadPosts();
+  </script>
+</body>
+</html>
