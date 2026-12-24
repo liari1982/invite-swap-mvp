@@ -62,9 +62,9 @@
     textarea{resize:vertical;min-height:80px}
     .row{display:flex;gap:10px;flex-wrap:wrap}
     .row>*{flex:1 1 160px;min-width:0}
-    input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;height:49px;line-height:1.4}
-    input[type="date"]::-webkit-date-and-time-value{text-align:left}
-    input[type="date"]::-webkit-datetime-edit{padding:0}
+    input[type="date"],input[type="time"]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;height:49px;line-height:1.4}
+    input[type="date"]::-webkit-date-and-time-value,input[type="time"]::-webkit-date-and-time-value{text-align:left}
+    input[type="date"]::-webkit-datetime-edit,input[type="time"]::-webkit-datetime-edit{padding:0}
     @media(max-width:560px){.row-date-venue{flex-direction:column}.row-date-venue>*{flex:none;width:100%}}
     button{font-weight:800;cursor:pointer;font-size:15px}
     button:disabled{opacity:.5;cursor:not-allowed}
@@ -147,6 +147,7 @@
     .item::after{display:none}
     .item-main{display:flex;gap:12px;align-items:stretch;min-width:0}
     .date-badge{flex:0 0 56px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fdf6f4;border:1px solid #ecd9d5;border-radius:10px;padding:8px 2px;color:#8c2f36}
+    .date-badge .start-time{display:block;font-size:11px;font-weight:800;color:var(--red);margin-top:2px;white-space:nowrap}
     .date-badge .dow{font-size:10.5px;font-weight:800;color:var(--muted);line-height:1.2}
     .date-badge .md{font-size:19px;font-weight:900;line-height:1.25;white-space:nowrap}
     .date-badge .yr{font-size:10px;font-weight:700;color:var(--muted);line-height:1.2}
@@ -246,6 +247,7 @@
     .date-badge .yr{order:1;font-size:10.5px}
     .date-badge .md{order:2;font-size:17px;color:var(--red-deep)}
     .date-badge .dow{order:3;font-size:11px}
+    .date-badge .start-time{order:4}
     .item-body{gap:2px}
     .swap-text{font-size:15px}
     .venue-line{font-size:12.5px;color:var(--ink);font-weight:400}
@@ -421,6 +423,10 @@
           <div>
             <label>開催日</label>
             <input id="event_date" type="date" />
+          </div>
+          <div>
+            <label>開演時間（任意）</label>
+            <input id="start_time" type="time" />
           </div>
           <div>
             <label>会場</label>
@@ -1064,6 +1070,13 @@
       return Number.isInteger(n) && n >= 1 ? n : undefined;
     }
 
+    // 開演時間の表示用整形: "18:00:00" → "18:00"。未設定は空文字
+    function formatStartTime(value) {
+      const text = String(value ?? "").trim();
+      const m = text.match(/^(\d{1,2}):(\d{2})/);
+      return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
+    }
+
     async function savePostEdit(postId, cardEl) {
       if (!currentUser) return alert("ログインしてください");
       const capacity = parseCapacity(cardEl.querySelector('[data-field="capacity"]').value);
@@ -1071,6 +1084,7 @@
       const payload = {
         offer_group: cardEl.querySelector('[data-field="offer_group"]').value.trim(),
         event_date: cardEl.querySelector('[data-field="event_date"]').value,
+        start_time: cardEl.querySelector('[data-field="start_time"]').value || null,
         venue: cardEl.querySelector('[data-field="venue"]').value.trim(),
         benefit_summary: cardEl.querySelector('[data-field="benefit_summary"]').value.trim(),
         memo: cardEl.querySelector('[data-field="memo"]').value.trim() || null,
@@ -1083,12 +1097,15 @@
         .eq("id", postId)
         .eq("author_id", currentUser.id);
 
-      // capacityカラム追加SQLの実行前にマージされても編集が壊れないよう、
-      // カラム未追加エラーなら定員を除いて再送する
-      if (error && /capacity/.test(error.message || "")) {
-        const { capacity: _dropped, ...rest } = payload;
+      // capacity/start_timeカラム追加SQLの実行前にマージされても編集が壊れないよう、
+      // カラム未追加エラーなら該当項目を除いて再送する
+      if (error && /capacity|start_time/.test(error.message || "")) {
+        const rest = { ...payload };
+        const dropped = [];
+        if (/capacity/.test(error.message || "")) { delete rest.capacity; if (capacity !== null) dropped.push("定員"); }
+        if (/start_time/.test(error.message || "")) { delete rest.start_time; if (payload.start_time) dropped.push("開演時間"); }
         ({ error } = await supabase.from("posts").update(rest).eq("id", postId).eq("author_id", currentUser.id));
-        if (!error && capacity !== null) alert("保存しました。ただし定員はまだ保存できません（管理者の設定待ちです）");
+        if (!error && dropped.length) alert(`保存しました。ただし${dropped.join("・")}はまだ保存できません（管理者の設定待ちです）`);
       }
 
       if (error) return alert("更新エラー: " + error.message);
@@ -1140,7 +1157,7 @@
       if (policyLabel[p.ticket_policy]) details.push(`チケット代：${policyLabel[p.ticket_policy]}`);
       const lines = [
         `「${p.offer_group}」の招待枠を募集しています！`,
-        `${dateText} ${p.venue || "会場未定"}`,
+        `${dateText}${formatStartTime(p.start_time) ? ` ${formatStartTime(p.start_time)}開演` : ""} ${p.venue || "会場未定"}`,
       ];
       if (details.length) lines.push(details.join("／"));
       lines.push("気になる方はこちらからどうぞ", "#枠チェン");
@@ -1179,7 +1196,7 @@
         ? `${dObj.getMonth() + 1}/${dObj.getDate()}(${"日月火水木金土"[dObj.getDay()]})`
         : "日程未定";
       document.getElementById("posted-card-body").innerHTML =
-        `<strong>${esc(post.offer_group)}</strong><br />${esc(dateText)} ${esc(post.venue || "会場未定")}` +
+        `<strong>${esc(post.offer_group)}</strong><br />${esc(dateText)}${formatStartTime(post.start_time) ? ` ${esc(formatStartTime(post.start_time))}開演` : ""} ${esc(post.venue || "会場未定")}` +
         `<br /><span class="muted">Xでシェアすると、行きたい人に見つけてもらいやすくなります。</span>`;
       document.getElementById("posted-card").classList.remove("hidden");
       document.getElementById("posted-card").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1195,7 +1212,7 @@
         if (!q) return true;
         const author = userMap.get(p.author_id);
         const hay = [
-          p.offer_group, p.want_group, p.event_date, p.venue,
+          p.offer_group, p.want_group, p.event_date, p.start_time, p.venue,
           p.benefit_summary, p.memo, author?.display_name, author?.x_handle
         ].join(" ").toLowerCase();
         return hay.includes(q);
@@ -1247,6 +1264,7 @@
               <input data-field="offer_group" value="${esc(p.offer_group)}" />
               <div class="row row-date-venue">
                 <div><label>開催日</label><input type="date" data-field="event_date" value="${esc(p.event_date)}" /></div>
+                <div><label>開演時間（任意）</label><input type="time" data-field="start_time" value="${esc(formatStartTime(p.start_time))}" /></div>
                 <div><label>会場</label><input data-field="venue" value="${esc(p.venue)}" /></div>
               </div>
               <label>招待特典</label>
@@ -1276,7 +1294,7 @@
         return `
           <div class="item${sharedPostId && p.id === sharedPostId ? " shared-highlight" : ""}" data-post-card="${p.id}">
             <div class="item-main">
-              <div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span></div>
+              <div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span>${formatStartTime(p.start_time) ? `<span class="start-time">${esc(formatStartTime(p.start_time))}開演</span>` : ""}</div>
               <div class="item-body">
                 <div class="swap-text">${esc(p.offer_group)}</div>
                 <div class="venue-line">${esc(p.venue || "会場未定")}</div>
@@ -1499,7 +1517,7 @@
       }
       el.innerHTML = `
         <strong>${esc(post.offer_group)}</strong><br />
-        ${esc(post.event_date || "日程未定")} / ${esc(post.venue || "会場未定")} / ${esc(policyLabel[post.ticket_policy] || post.ticket_policy)}${post.capacity ? ` / 定員 ${esc(post.capacity)}人` : ""}
+        ${esc(post.event_date || "日程未定")}${formatStartTime(post.start_time) ? ` ${esc(formatStartTime(post.start_time))}開演` : ""} / ${esc(post.venue || "会場未定")} / ${esc(policyLabel[post.ticket_policy] || post.ticket_policy)}${post.capacity ? ` / 定員 ${esc(post.capacity)}人` : ""}
         ${post.memo ? `<br />募集メモ：${esc(post.memo)}` : ""}
       `;
     }
@@ -2232,6 +2250,7 @@
         offer_group: document.getElementById("offer_group").value.trim(),
         want_group: "",
         event_date: document.getElementById("event_date").value,
+        start_time: document.getElementById("start_time").value || null,
         venue: document.getElementById("venue").value.trim(),
         benefit_summary: document.getElementById("benefit_summary").value.trim(),
         memo: document.getElementById("memo").value.trim() || null,
@@ -2240,22 +2259,25 @@
         ticket_policy: document.getElementById("ticket_policy").value,
       };
       let { data: createdPost, error } = await supabase.from("posts").insert(payload).select().single();
-      // capacityカラム追加SQLの実行前にマージされても投稿が壊れないよう、
-      // カラム未追加エラーなら定員を除いて再送する
-      let capacityDropped = false;
-      if (error && /capacity/.test(error.message || "")) {
-        const { capacity: _dropped, ...rest } = payload;
+      // capacity/start_timeカラム追加SQLの実行前にマージされても投稿が壊れないよう、
+      // カラム未追加エラーなら該当項目を除いて再送する
+      const droppedFields = [];
+      if (error && /capacity|start_time/.test(error.message || "")) {
+        const rest = { ...payload };
+        if (/capacity/.test(error.message || "")) { delete rest.capacity; if (capacity !== null) droppedFields.push("定員"); }
+        if (/start_time/.test(error.message || "")) { delete rest.start_time; if (payload.start_time) droppedFields.push("開演時間"); }
         ({ data: createdPost, error } = await supabase.from("posts").insert(rest).select().single());
-        capacityDropped = !error && capacity !== null;
+        if (error) droppedFields.length = 0;
       }
       if (error) {
         postStatus.textContent = "投稿エラー: " + error.message;
         return alert("投稿エラー: " + error.message);
       }
 
-      postStatus.textContent = capacityDropped ? "投稿しました。ただし定員はまだ保存できません（管理者の設定待ちです）" : "";
+      postStatus.textContent = droppedFields.length ? `投稿しました。ただし${droppedFields.join("・")}はまだ保存できません（管理者の設定待ちです）` : "";
       document.getElementById("post_image").value = "";
       document.getElementById("capacity").value = "";
+      document.getElementById("start_time").value = "";
       await loadPosts();
       switchTab("board");
       showPostedCard(createdPost || allPosts.find(p => p.author_id === currentUser.id));
