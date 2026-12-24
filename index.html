@@ -248,6 +248,19 @@
     #tab-board .panel{display:flex;flex-direction:column}
     #tab-board .search-box{order:-1}
     #tab-board .panel-head{margin-top:0}
+
+    /* ===== 合意画面: セクション間の余白（詰め詰め解消） ===== */
+    .chat-grid{gap:24px}
+    .agree-box{padding:18px 16px}
+    .agree-box label{margin:16px 0 6px}
+    .agree-box .check-row{margin:16px 0}
+    .agree-note:empty{display:none}
+    .chat-lock{padding:0 0 10px;margin-bottom:8px}
+    .chat-log{margin-bottom:10px}
+    .match-section{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
+    .match-section .row{margin-top:10px}
+    .match-section input{margin-top:10px}
+    .match-section .cancel-reason{margin-top:0;margin-bottom:10px}
   </style>
 </head>
 <body>
@@ -302,7 +315,7 @@
       </div>
     </section>
 <div class="notice">
-      チケット転売・決済仲介は行いません。参加したいライブを選んだあと、双方の合意が完了するとメッセージができるようになります。実績は当日にお互いが評価を送信したときに加算されます。
+      チケット転売・決済仲介は行いません。参加したいライブを選んだあと、双方の合意が完了するとメッセージができるようになります。実績は、当日の評価で良い・普通を受けると加算されます。
     </div>
 
     <section class="panel" id="auth-box">
@@ -442,9 +455,9 @@
                 <button class="primary" id="btn-send" type="button" style="flex:0 0 88px;">送信</button>
               </div>
             </div>
-            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
-              <strong style="font-size:13px;">当日評価（双方送信で完了＆実績加算）</strong>
-              <div class="row" style="margin-top:6px;">
+            <div class="match-section">
+              <strong style="font-size:13px;">当日評価（良い・普通で実績加算）</strong>
+              <div class="row">
                 <select id="review-rating">
                   <option value="good">良い（問題なく交換できた）</option>
                   <option value="ok">普通（おおむね問題なし）</option>
@@ -452,10 +465,10 @@
                 </select>
                 <button class="ok" id="btn-submit-review" type="button">評価を送信</button>
               </div>
-              <input id="review-comment" placeholder="ひとことメモ（任意・例：時間通りで助かりました）" style="margin-top:6px;" />
+              <input id="review-comment" placeholder="ひとことメモ（任意・例：時間通りで助かりました）" />
             </div>
-            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
-              <input id="cancel-reason" placeholder="キャンセル理由（例：体調不良 / 都合がつかなくなった）" style="margin-bottom:8px;" />
+            <div class="match-section">
+              <input id="cancel-reason" class="cancel-reason" placeholder="キャンセル理由（例：体調不良 / 都合がつかなくなった）" />
               <button class="danger" id="btn-toggle-cancel" type="button">キャンセルを申請する</button>
             </div>
           </div>
@@ -1291,29 +1304,9 @@
 
       if (error) return alert("評価送信エラー: " + error.message);
       activeMatch = data;
-
-      if (bothReviewed && !prev.counted_for_completion) {
-        const partnerId = isHost ? activeMatch.guest_id : activeMatch.host_id;
-        for (const uid of [currentUser.id, partnerId]) {
-          const { data: uRow } = await supabase
-            .from("users")
-            .select("completed_count")
-            .eq("id", uid)
-            .single();
-          const nextCount = (uRow?.completed_count ?? 0) + 1;
-          await supabase
-            .from("users")
-            .update({ completed_count: nextCount })
-            .eq("id", uid);
-        }
-        const { data: countedMatch } = await supabase
-          .from("matches")
-          .update({ agreement: { ...nextAgreement, counted_for_completion: true } })
-          .eq("id", activeMatch.id)
-          .select()
-          .single();
-        if (countedMatch) activeMatch = countedMatch;
-      }
+      // 実績の加算はDBトリガー(007)が行う。相手から受けた評価が
+      // 良い・普通の人だけ +1 され、クライアント側では加算しない
+      // (二重カウント防止)。
 
       setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
       renderAgreementUI(activeMatch);
