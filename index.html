@@ -355,6 +355,60 @@
     .match-direction{font-size:12.5px;font-weight:900;color:var(--red-deep)}
     .match-exchange-line{font-size:12.5px;color:var(--muted);word-break:break-word}
     .match-partner-line{font-size:13px;word-break:break-word}
+
+    /* ===== マッチ一覧の整理: 状態グループ＋コンパクトな行（区切り線中心） ===== */
+    /* 固定ヘッダーの下に案内文・見出しが切れて見えないよう、スクロール位置に余白を持たせる */
+    html{scroll-padding-top:118px}
+    .panel,.notice,section{scroll-margin-top:118px}
+    @media(max-width:560px){
+      .header-inner{padding:6px 12px;gap:4px 8px}
+      .logo{font-size:17px}
+      .status-group{gap:5px}
+    }
+    .match-group-head{display:flex;align-items:baseline;gap:8px;padding:16px 0 6px;border-bottom:2px solid #d8d0cb;font-size:13.5px;font-weight:900}
+    .match-group-head:first-child{padding-top:4px}
+    .match-group-head .count{font-size:12px;font-weight:700;color:var(--muted)}
+    .match-group-head .need{font-size:12px;font-weight:900;color:var(--red)}
+    .match-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);cursor:pointer;min-height:62px}
+    .match-row:active{background:#fdf6f4}
+    .match-row.is-open{background:#fdf6f4;box-shadow:inset 3px 0 0 var(--red);padding-left:9px}
+    .match-row.needs-action{box-shadow:inset 3px 0 0 var(--red);padding-left:9px}
+    .match-row.is-open.needs-action{box-shadow:inset 3px 0 0 var(--red)}
+    .match-date{flex:0 0 50px;border-right:1px solid var(--line);padding-right:10px;line-height:1.25}
+    .match-date .md{display:block;font-size:16.5px;font-weight:900;color:var(--red-deep);white-space:nowrap}
+    .match-date .dow{display:block;font-size:11px;font-weight:700;color:var(--muted)}
+    .match-date .yr{display:block;font-size:10px;font-weight:700;color:var(--muted)}
+    .match-main{flex:1;min-width:0}
+    .match-title{font-size:15px;font-weight:900;line-height:1.4;word-break:break-word}
+    .match-live-line{font-size:14.5px;font-weight:900;line-height:1.45;word-break:break-word}
+    .match-live-line .live-date{color:var(--red-deep);white-space:nowrap}
+    .match-swap-mark{color:var(--muted);font-weight:900;margin-right:2px}
+    .role-tag{display:inline-block;font-size:10.5px;font-weight:800;color:var(--muted);background:#f4f1ef;padding:1px 5px;margin-right:6px;vertical-align:1px;white-space:nowrap}
+    .role-tag.host{color:#8c2f36;background:#fdf3f2}
+    .match-sub{font-size:12.5px;color:var(--muted);line-height:1.5;word-break:break-word;margin-top:1px}
+    .match-side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+    .match-status{font-size:11px;font-weight:900;padding:2px 7px;border:1px solid var(--line);color:var(--muted);background:#fff;white-space:nowrap}
+    .match-status.action{background:var(--red);border-color:var(--red);color:#fff}
+    .match-status.waiting{background:#faf3e3;border-color:#ecd9ae;color:#8a6a3b}
+    .match-status.agreed{background:#fdf3f2;border-color:#e3c8c4;color:#8c2f36}
+    .match-status.done{background:#f3f1ef;border-color:#ddd8d4;color:#777}
+    .match-chevron{font-size:18px;line-height:1;color:#b9b0ab;font-weight:700}
+    .match-withdraw{width:auto;background:none;border:none;padding:4px 0 0;font-size:12px;font-weight:700;color:var(--muted);text-decoration:underline;cursor:pointer;box-shadow:none}
+    details.match-ended{margin-top:6px}
+    details.match-ended>summary{display:flex;align-items:baseline;gap:8px;padding:14px 0 6px;border-bottom:2px solid #d8d0cb;font-size:13.5px;font-weight:900;color:var(--muted);cursor:pointer;list-style:none}
+    details.match-ended>summary::-webkit-details-marker{display:none}
+    details.match-ended>summary .count{font-size:12px;font-weight:700}
+    details.match-ended>summary .toggle{margin-left:auto;font-size:12px;font-weight:800;color:var(--red-deep)}
+    .match-row.ended{opacity:.62;min-height:52px;padding:9px 2px}
+    .match-row.ended .match-title,.match-row.ended .match-live-line{font-size:13.5px}
+    /* 一斉メッセージ・一括評価: マッチ一覧と同じトーンの見出し行 */
+    .match-tool-card{padding:12px 0;border-bottom:1px solid var(--line)}
+    .match-tool-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+    .match-tool-head .tool-date{font-size:14.5px;font-weight:900;color:var(--red-deep);white-space:nowrap}
+    .match-tool-head .tool-title{font-size:14.5px;font-weight:900;word-break:break-word}
+    .match-tool-head .tool-venue{font-size:12.5px;color:var(--muted)}
+    .match-tool-head .badge{margin-left:auto}
+    .match-tool-card textarea{margin-top:8px}
   </style>
 </head>
 <body>
@@ -750,7 +804,14 @@
     function publicName(user, fallback = "ユーザー") {
       const name = String(user?.display_name || "").trim();
       if (!name || name.includes("@")) return fallback;
-      if (/^[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9._-]+$/.test(name)) return fallback;
+      // メールのローカル部らしい英数字列は表示名として出さない。
+      // 例: waku.chen.info / waku.chen.info+test（+付きエイリアス）/ waku_chen_info
+      // 日本語を含む名前や、区切りが1つだけの英字名（yuki_otaku 等）はそのまま出す。
+      if (/^[\x00-\x7F]+$/.test(name)) {
+        if (name.includes("+")) return fallback;
+        if (/^[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9._-]+$/.test(name)) return fallback;
+        if (/^[A-Za-z0-9]+([._-][A-Za-z0-9]+){2,}$/.test(name)) return fallback;
+      }
       return name;
     }
     function handleTextOf(user) {
@@ -1711,58 +1772,162 @@
       renderBroadcast();
       renderBulkReview();
 
-      matchesList.innerHTML = matchGroups(allMatches).map(({ primary: m, pair }) => {
+      // 状態でグループ分けし、1件をコンパクトな行で並べる。
+      // 合意待ち（自分が合意すべきものは赤バッジ＋左線で目立たせる）→
+      // 合意済み → キャンセル済み・終了（畳んで下に）。各グループ内は開催日が近い順。
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const dateOf = (post) => post?.event_date ? new Date(post.event_date + "T00:00:00").getTime() : null;
+      const dowText = (post) => {
+        const d = post?.event_date ? new Date(post.event_date + "T00:00:00") : null;
+        return d ? "日月火水木金土"[d.getDay()] + "曜" : "";
+      };
+      const yearText = (post) => {
+        const d = post?.event_date ? new Date(post.event_date + "T00:00:00") : null;
+        return d && d.getFullYear() !== today.getFullYear() ? String(d.getFullYear()) : "";
+      };
+      const rows = matchGroups(allMatches).map(({ primary: m, pair }) => {
         const partnerId = m.host_id === currentUser.id ? m.guest_id : m.host_id;
         const partner = userMap.get(partnerId);
         const post = postMap.get(m.post_id);
         const exchangePostId = exchangePostIdOf(m);
         const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
         const st = m.status || "negotiating";
-        const isOpen = activeMatch && (activeMatch.id === m.id || activePairMatch?.id === m.id);
+        const isOpen = Boolean(activeMatch && (activeMatch.id === m.id || activePairMatch?.id === m.id));
         const isExchange = m.agreement?.apply_type === "exchange" || Boolean(exchangePostId);
         const ratingText = ratingSummaryText(partnerId);
         const unread = (unreadByMatch.get(m.id) || 0) + (pair ? (unreadByMatch.get(pair.id) || 0) : 0);
-        const isNew = newApplicationIds.has(m.id) || (pair && newApplicationIds.has(pair.id));
-        const liveLine = (livePost, direction) => `
-                <div class="swap-text">${esc(postDateText(livePost))} ${esc(livePost?.offer_group || "ライブ招待")}</div>
-                <div class="venue-line">${esc(livePost?.venue || "会場未定")}</div>
-                <div class="match-direction">${direction}</div>`;
-        const dirOf = (match) => match.host_id === currentUser.id ? "あなたが招待する側" : "あなたが招待される側";
-        // 交換は両ライブを1件の中に並べる（合意画面も1つ）
-        const livesHtml = isExchange
-          ? liveLine(post, dirOf(m)) + (exchangePost
-              ? liveLine(exchangePost, pair ? dirOf(pair) : (m.host_id === currentUser.id ? "あなたが招待される側" : "あなたが招待する側"))
-              : `<div class="match-exchange-line">交換：相手の募集情報は合意画面で確認できます</div>`)
-          : liveLine(post, dirOf(m));
+        const isNew = Boolean(newApplicationIds.has(m.id) || (pair && newApplicationIds.has(pair.id)));
+        const ag = m.agreement || {};
+        const pairAg = pair?.agreement || {};
+        const bothAgreed = Boolean(ag.host_agreed && ag.guest_agreed);
+        // 合意は募集主が押す。自分が募集主で未合意なら「要対応」
+        const needsAgree = st === "negotiating" && !bothAgreed && m.host_id === currentUser.id;
+        // キャンセル申請が相手から来ていて自分の承認待ちなら要対応
+        const cancelOf = (match, a) => {
+          if (!match) return { mine: false, theirs: false };
+          const isHost = match.host_id === currentUser.id;
+          return {
+            mine: isHost ? Boolean(a.host_cancel_agreed) : Boolean(a.guest_cancel_agreed),
+            theirs: isHost ? Boolean(a.guest_cancel_agreed) : Boolean(a.host_cancel_agreed),
+          };
+        };
+        const c1 = cancelOf(m, ag), c2 = cancelOf(pair, pairAg);
+        const cancelWaiting = st !== "cancelled" && st !== "completed"
+          && (c1.theirs || c2.theirs) && !(c1.mine || c2.mine);
+        const cancelRequested = st !== "cancelled" && st !== "completed"
+          && (c1.mine || c2.mine) && !(c1.theirs || c2.theirs);
+        const needsAction = needsAgree || cancelWaiting;
 
-        return `
-          <div class="item">
-            <div class="item-body">
-              ${isExchange ? `<div class="match-direction">交換マッチ</div>` : ""}
-              ${livesHtml}
-              <div class="match-partner-line">相手：${esc(publicName(partner, "相手"))}${handleTextOf(partner)} / 実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</div>
-              <div class="item-top">
-                <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
-                ${isNew ? `<span class="item-badge">新しい申込</span>` : ""}
-                ${unread ? `<span class="item-badge">未読 ${unread > 99 ? "99+" : unread}</span>` : ""}
-              </div>
-            </div>
-            <div class="row">
-              <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
-                ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
-              </button>
-              ${(!pair && canWithdrawApplication(m)) ? `<button class="danger" type="button" data-withdraw-match="${m.id}" style="width:auto; padding:6px 12px;">申請を取り消す</button>` : ""}
-            </div>
-          </div>
-        `;
-      }).join("");
+        let statusHtml;
+        if (cancelWaiting) statusHtml = `<span class="match-status action">キャンセル申請あり</span>`;
+        else if (cancelRequested) statusHtml = `<span class="match-status waiting">キャンセル申請中</span>`;
+        else if (needsAgree) statusHtml = `<span class="match-status action">合意してください</span>`;
+        else if (st === "negotiating") statusHtml = `<span class="match-status waiting">合意待ち</span>`;
+        else if (st === "agreed") statusHtml = `<span class="match-status agreed">合意済み</span>`;
+        else statusHtml = `<span class="match-status done">${esc(statusLabel[st] || st)}</span>`;
 
-      matchesList.querySelectorAll("[data-open-match]").forEach(btn => {
-        btn.onclick = () => openMatch(btn.dataset.openMatch);
+        const roleTag = (match) => match.host_id === currentUser.id
+          ? `<span class="role-tag host">招待する</span>`
+          : `<span class="role-tag">招待される</span>`;
+        const partnerLine = `相手 ${esc(publicName(partner, "相手"))}${handleTextOf(partner)}・実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}`;
+        const ended = st === "cancelled" || st === "completed";
+
+        let mainHtml;
+        if (isExchange && exchangePost) {
+          const pairRole = pair ? roleTag(pair)
+            : (m.host_id === currentUser.id
+              ? `<span class="role-tag">招待される</span>`
+              : `<span class="role-tag host">招待する</span>`);
+          const venues = [post?.venue, exchangePost?.venue].filter(Boolean);
+          mainHtml = `
+              <div class="match-live-line">${roleTag(m)}<span class="live-date">${esc(postDateText(post))}</span> ${esc(post?.offer_group || "ライブ招待")}</div>
+              <div class="match-live-line"><span class="match-swap-mark">⇄</span>${pairRole}<span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
+              <div class="match-sub">${venues.length ? esc([...new Set(venues)].join(" / ")) + "・" : ""}${partnerLine}</div>`;
+        } else if (isExchange) {
+          mainHtml = `
+              <div class="match-title">${esc(post?.offer_group || "ライブ招待")}</div>
+              <div class="match-sub">交換：相手の募集情報は合意画面で確認できます・${partnerLine}</div>`;
+        } else {
+          mainHtml = `
+              <div class="match-title">${roleTag(m)}${esc(post?.offer_group || "ライブ招待")}</div>
+              <div class="match-sub">${esc(post?.venue || "会場未定")}・${partnerLine}</div>`;
+        }
+
+        const dates = [dateOf(post), isExchange ? dateOf(exchangePost) : null].filter(v => v !== null);
+        const sortDate = dates.length ? Math.min(...dates) : Number.MAX_SAFE_INTEGER;
+        const html = `
+          <div class="match-row${needsAction ? " needs-action" : ""}${isOpen ? " is-open" : ""}${ended ? " ended" : ""}"
+               data-open-match="${m.id}" role="button" tabindex="0"
+               aria-label="${esc(post?.offer_group || "ライブ招待")}の合意画面を開く">
+            <div class="match-date">
+              ${yearText(post) ? `<span class="yr">${esc(yearText(post))}</span>` : ""}
+              <span class="md">${esc(postDateText(post))}</span>
+              ${dowText(post) ? `<span class="dow">${esc(dowText(post))}</span>` : ""}
+            </div>
+            <div class="match-main">
+              ${mainHtml}
+              ${(!pair && canWithdrawApplication(m)) ? `<button class="match-withdraw" type="button" data-withdraw-match="${m.id}">申請を取り消す</button>` : ""}
+            </div>
+            <div class="match-side">
+              ${statusHtml}
+              ${isNew ? `<span class="item-badge">新しい申込</span>` : ""}
+              ${unread ? `<span class="item-badge">未読 ${unread > 99 ? "99+" : unread}</span>` : ""}
+              <span class="match-chevron" aria-hidden="true">›</span>
+            </div>
+          </div>`;
+        const group = ended ? "ended" : (st === "agreed" ? "agreed" : "waiting");
+        return { html, group, sortDate, needsAction, unread, isNew };
+      });
+
+      // 開催日が近い順。合意済みは要対応・未読を先に、次に今後の日程が近い順、
+      // 過ぎた日程は直近のものから（評価の確認用）。
+      const byNearest = (a, b) => a.sortDate - b.sortDate;
+      const waitingRows = rows.filter(r => r.group === "waiting")
+        .sort((a, b) => (b.needsAction - a.needsAction) || byNearest(a, b));
+      const agreedRows = rows.filter(r => r.group === "agreed").sort((a, b) => {
+        const act = (b.needsAction - a.needsAction) || (b.unread - a.unread) || (b.isNew - a.isNew);
+        if (act) return act;
+        const aPast = a.sortDate < today.getTime(), bPast = b.sortDate < today.getTime();
+        if (aPast !== bPast) return aPast ? 1 : -1;
+        return aPast ? b.sortDate - a.sortDate : a.sortDate - b.sortDate;
+      });
+      const endedRows = rows.filter(r => r.group === "ended")
+        .sort((a, b) => b.sortDate - a.sortDate);
+
+      const groupHead = (label, list, needCount) => list.length ? `
+        <div class="match-group-head">${label}<span class="count">${list.length}件</span>${needCount ? `<span class="need">要対応 ${needCount}件</span>` : ""}</div>
+        ${list.map(r => r.html).join("")}` : "";
+      matchesList.innerHTML =
+        groupHead("合意待ち", waitingRows, waitingRows.filter(r => r.needsAction).length)
+        + groupHead("合意済み", agreedRows, agreedRows.filter(r => r.needsAction).length)
+        + (endedRows.length ? `
+        <details class="match-ended">
+          <summary>キャンセル済み・終了<span class="count">${endedRows.length}件</span><span class="toggle">表示する</span></summary>
+          ${endedRows.map(r => r.html).join("")}
+        </details>` : "");
+
+      matchesList.querySelectorAll("[data-open-match]").forEach(row => {
+        row.onclick = () => openMatch(row.dataset.openMatch);
+        row.onkeydown = (e) => {
+          if (e.target !== row) return; // 取り消しボタン等の操作と競合させない
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openMatch(row.dataset.openMatch);
+          }
+        };
       });
       matchesList.querySelectorAll("[data-withdraw-match]").forEach(btn => {
-        btn.onclick = () => withdrawApplication(btn.dataset.withdrawMatch);
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          withdrawApplication(btn.dataset.withdrawMatch);
+        };
       });
+      const endedDetails = matchesList.querySelector("details.match-ended");
+      if (endedDetails) {
+        endedDetails.ontoggle = () => {
+          endedDetails.querySelector(".toggle").textContent = endedDetails.open ? "閉じる" : "表示する";
+        };
+      }
     }
 
     function unsubscribeChat() {
@@ -2240,9 +2405,11 @@
       list.innerHTML = [...groups.entries()].map(([postId, ms]) => {
         const post = postMap.get(postId);
         return `
-          <div class="item" data-broadcast-card="${postId}">
-            <div class="item-top">
-              <strong>${esc(postDateText(post))} ${esc(post?.offer_group || "ライブ招待")}（${esc(post?.venue || "会場未定")}）</strong>
+          <div class="match-tool-card" data-broadcast-card="${postId}">
+            <div class="match-tool-head">
+              <span class="tool-date">${esc(postDateText(post))}</span>
+              <span class="tool-title">${esc(post?.offer_group || "ライブ招待")}</span>
+              <span class="tool-venue">${esc(post?.venue || "会場未定")}</span>
               <span class="badge brand">合意済み ${ms.length}人</span>
             </div>
             <div class="meta">送信先 ${ms.length}人</div>
@@ -2377,9 +2544,11 @@
         }).join("");
         const selectedCount = ms.filter(m => !checkedState.has(m.id) || checkedState.get(m.id)).length;
         return `
-          <div class="item" data-bulk-review-card="${postId}">
-            <div class="item-top">
-              <strong>${esc(postDateText(post))} ${esc(post?.offer_group || "ライブ招待")}（${esc(post?.venue || "会場未定")}）</strong>
+          <div class="match-tool-card" data-bulk-review-card="${postId}">
+            <div class="match-tool-head">
+              <span class="tool-date">${esc(postDateText(post))}</span>
+              <span class="tool-title">${esc(post?.offer_group || "ライブ招待")}</span>
+              <span class="tool-venue">${esc(post?.venue || "会場未定")}</span>
               <span class="badge brand" data-bulk-count>対象 ${selectedCount}人</span>
             </div>
             <div class="bulk-review-targets">${targets}</div>
