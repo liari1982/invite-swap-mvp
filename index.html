@@ -274,7 +274,7 @@
 
     <section class="panel" id="auth-box">
       <div class="panel-head">
-        <h2 class="panel-title">ログイン / 新規登録</h2>
+        <h2 class="panel-title">ログイン</h2>
         <span class="muted" id="auth-status">閲覧はログイン不要</span>
       </div>
       <div class="row">
@@ -282,9 +282,11 @@
         <input id="password" type="password" placeholder="パスワード（6文字以上）" />
       </div>
       <div class="row" style="margin-top:8px;">
-        <button class="secondary" id="btn-signup" type="button">新規登録</button>
         <button class="primary" id="btn-login" type="button">ログイン</button>
         <button class="secondary hidden" id="btn-logout" type="button">ログアウト</button>
+      </div>
+      <div style="margin-top:10px; text-align:center; font-size:13px;">
+        <a href="./signup.html" style="color:var(--brand); font-weight:700; text-decoration:none;">新規登録はこちら</a>
       </div>
     </section>
 
@@ -743,14 +745,6 @@
       input.value = "";
       await loadMessages(activeMatch.id);
     }
-
-    document.getElementById("btn-signup").onclick = async () => {
-      const email = document.getElementById("email").value;
-      const password = document.getElementById("password").value;
-      const { error } = await supabase.auth.signUp({ email, password });
-      authStatus.textContent = error ? error.message : "登録完了（メール確認が必要な場合があります）";
-      await refreshSession();
-    };
 
     document.getElementById("btn-login").onclick = async () => {
       const email = document.getElementById("email").value;
