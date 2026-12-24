@@ -3,104 +3,446 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>招待交換MVP（試作・チャット付き）</title>
+  <title>枠チェン｜ワンマン招待マッチング</title>
   <style>
-    body { font-family: sans-serif; max-width: 780px; margin: 24px auto; padding: 0 16px; }
-    .box { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; border-radius: 6px; }
-    input, select, button { padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
-    button { cursor: pointer; }
-    .card { border: 1px solid #ddd; padding: 10px; margin-top: 8px; border-radius: 6px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .row > * { flex: 1 1 160px; }
-    .chat-log { max-height: 280px; overflow-y: auto; border: 1px solid #eee; padding: 8px; margin: 8px 0; background: #fafafa; }
-    .msg { margin-bottom: 8px; padding: 6px 8px; border-radius: 6px; background: #fff; border: 1px solid #e5e5e5; }
-    .msg-meta { font-size: 12px; color: #666; }
-    .agree-box { background: #f5f7ff; border: 1px solid #c9d4ff; padding: 10px; border-radius: 6px; margin-bottom: 10px; }
-    .muted { color: #666; font-size: 13px; }
+    :root {
+      --bg: #fff7fa;
+      --surface: #ffffff;
+      --surface-2: #fdf2f6;
+      --ink: #1f1b24;
+      --muted: #6e6678;
+      --line: #efe2e8;
+      --brand: #ff4b7d;
+      --brand-soft: #ffe4ec;
+      --accent: #6c5ce7;
+      --ok: #12b886;
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: linear-gradient(180deg, #ffeef4 0%, var(--bg) 28%, var(--bg) 100%);
+      color: var(--ink);
+      padding-bottom: 88px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 18px;
+      color: var(--brand);
+      letter-spacing: 0.02em;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--surface-2);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .pill.brand {
+      background: var(--brand-soft);
+      color: var(--brand);
+      border-color: #ffc5d6;
+    }
+    .pill.ok {
+      background: #e6fcf5;
+      color: #0ca678;
+      border-color: #b2f2bb;
+    }
+    .wrap {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .notice {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--brand);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 28px rgba(255, 75, 125, 0.06);
+    }
+    .profile-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .avatar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--brand), #ff8fab);
+      color: #fff;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      flex: 0 0 auto;
+    }
+    .swap-box {
+      background: var(--surface-2);
+      border: 1px solid #f7d9e4;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .swap-pair {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .swap-badge {
+      font-size: 11px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 2px;
+    }
+    .swap-heart {
+      color: var(--brand);
+      font-size: 18px;
+      font-weight: 900;
+    }
+    .tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .tag {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #f6f4f9;
+      color: var(--muted);
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(255, 75, 125, 0.14);
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .row > * { flex: 1 1 150px; }
+    button {
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button.like {
+      background: linear-gradient(135deg, var(--brand), #ff7597);
+      color: #fff;
+      border: none;
+      box-shadow: 0 8px 18px rgba(255, 75, 125, 0.28);
+    }
+    button.pass {
+      background: #f4f2f7;
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
+    button.secondary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+    }
+    button.ok-btn {
+      background: #e6fcf5;
+      color: #0ca678;
+      border: 1px solid #96f2d7;
+    }
+    .chat-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 760px) {
+      .chat-grid { grid-template-columns: 1fr 1.05fr; align-items: start; }
+    }
+    .agree-card {
+      background: var(--surface-2);
+      border: 1px solid #f5cfd9;
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+      font-size: 13px;
+    }
+    .check-row input { width: auto; margin: 0; }
+    .chat-log {
+      height: 300px;
+      overflow-y: auto;
+      padding: 12px;
+      border-radius: 16px;
+      background: #faf8fb;
+      border: 1px solid var(--line);
+      margin-bottom: 10px;
+    }
+    .msg {
+      padding: 9px 12px;
+      border-radius: 16px;
+      margin-bottom: 8px;
+      max-width: 84%;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .msg.mine {
+      margin-left: auto;
+      background: var(--brand);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.other {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-bottom-left-radius: 4px;
+    }
+    .msg-meta {
+      font-size: 11px;
+      opacity: 0.75;
+      margin-bottom: 3px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+    }
+    .bottom-nav-inner {
+      max-width: 880px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 8px 12px;
+    }
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-radius: 12px;
+      font-size: 12.5px;
+    }
+    .nav-btn.active {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <h1>ワンマン招待交換（試作・チャット付き）</h1>
-  <p class="muted">※チケット転売・決済仲介は行いません。精算や条件はチャット上で当事者同士が合意してください。</p>
-
-  <!-- 1. 認証 -->
-  <div class="box" id="auth-box">
-    <strong>ログイン / 新規登録</strong>
-    <input id="email" type="email" placeholder="メールアドレス" />
-    <input id="password" type="password" placeholder="パスワード（6文字以上）" />
-    <div class="row">
-      <button id="btn-signup" type="button">新規登録</button>
-      <button id="btn-login" type="button">ログイン</button>
-      <button id="btn-logout" type="button" style="display:none;">ログアウト</button>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">♡ 枠チェン</div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span class="pill brand" id="my-count-pill">実績 0</span>
+        <span class="pill" id="auth-pill">未ログイン</span>
+      </div>
     </div>
-    <div id="auth-status" class="muted"></div>
-  </div>
+  </header>
 
-  <!-- 2. 募集投稿 -->
-  <div class="box" id="post-box" style="display:none;">
-    <strong>募集を出す</strong>
-    <input id="offer_group" placeholder="出す側（Aグループ）" />
-    <input id="want_group" placeholder="求める側（Bグループ or 同日相談）" />
-    <div class="row">
-      <input id="event_date" type="date" />
-      <input id="venue" placeholder="会場" />
+  <main class="wrap">
+    <div class="notice">
+      チケット転売・金銭決済の仲介は行いません。精算方法・集合場所・新規レギュレーションはマッチ後の「合意カード」で双方確認してください。
     </div>
-    <input id="benefit_summary" placeholder="招待特典（例：写メ券）" />
-    <select id="ticket_policy">
-      <option value="negotiable">チケット代：要相談</option>
-      <option value="self_pay">チケット代：自己負担</option>
-      <option value="host_pay">チケット代：招待側負担</option>
-    </select>
-    <button id="btn-post" type="button">投稿する</button>
-  </div>
 
-  <!-- 3. 自分のマッチ一覧 -->
-  <div class="box" id="matches-box" style="display:none;">
-    <div class="row">
-      <strong>自分のマッチ一覧</strong>
-      <button id="btn-reload-matches" type="button">マッチ更新</button>
-    </div>
-    <div id="matches-list" class="muted">読み込み中...</div>
-  </div>
-
-  <!-- 4. チャット＆合意カード -->
-  <div class="box" id="chat-box" style="display:none;">
-    <strong id="chat-title">チャット</strong>
-    <div class="agree-box">
-      <div><strong>条件合意カード</strong></div>
-      <input id="agree-payment" placeholder="精算方法（例：PayPay / 現地手渡し / 招待側負担）" />
-      <input id="agree-meetup" placeholder="集合場所・時間（例：17:30 上手扉前）" />
-      <input id="agree-cancel" placeholder="キャンセル連絡ルール（例：前日22時まで連絡）" />
-      <label style="display:flex; align-items:center; gap:6px; margin:6px 0;">
-        <input id="agree-newbie" type="checkbox" style="width:auto;" />
-        新規レギュレーションを確認済み
-      </label>
+    <!-- 認証 -->
+    <section class="card" id="auth-box">
+      <div class="profile-head">
+        <strong>ログイン / 新規登録</strong>
+        <span class="muted" id="auth-status">カード閲覧はログイン不要</span>
+      </div>
       <div class="row">
-        <button id="btn-save-agree" type="button">条件を保存</button>
-        <button id="btn-toggle-agree" type="button">自分の「合意」を切替</button>
+        <input id="email" type="email" placeholder="メールアドレス" />
+        <input id="password" type="password" placeholder="パスワード（6文字以上）" />
       </div>
-      <div id="agree-status" class="muted"></div>
       <div class="row" style="margin-top:8px;">
-        <button id="btn-complete" type="button">交換完了にする</button>
+        <button class="pass" id="btn-signup" type="button">新規登録</button>
+        <button class="secondary" id="btn-login" type="button">ログイン</button>
+        <button class="pass hidden" id="btn-logout" type="button">ログアウト</button>
       </div>
-      <div id="complete-status" class="muted"></div>
-    </div>
+    </section>
 
-    <div id="chat-log" class="chat-log"></div>
-    <div class="row">
-      <input id="chat-input" placeholder="メッセージを入力（精算・集合などの相談）" />
-      <button id="btn-send" type="button" style="flex:0 0 110px;">送信</button>
-    </div>
-  </div>
+    <!-- タブ1: さがす（カード一覧） -->
+    <section id="tab-board">
+      <div class="profile-head" style="padding:0 4px;">
+        <strong>交換相手をさがす</strong>
+        <button class="pass" id="btn-reload-posts" type="button" style="width:auto; padding:7px 14px;">更新</button>
+      </div>
+      <div id="posts-list" class="muted">読み込み中...</div>
+    </section>
 
-  <!-- 5. 募集一覧 -->
-  <div class="box">
-    <div class="row">
-      <strong>募集一覧</strong>
-      <button id="btn-reload-posts" type="button">一覧更新</button>
+    <!-- タブ2: 募集を出す -->
+    <section id="tab-post" class="hidden">
+      <div class="card" id="post-box">
+        <div class="profile-head">
+          <strong>招待枠カードをつくる</strong>
+          <span class="pill brand">A ↔ B</span>
+        </div>
+        <label>出す側（Aグループ・招待枠）</label>
+        <input id="offer_group" placeholder="例：〇〇グループ ワンマン招待枠" />
+        <label>求める側（Bグループ・交換先）</label>
+        <input id="want_group" placeholder="例：△△グループ ワンマン / 同日相談" />
+        <div class="row">
+          <div>
+            <label>開催日</label>
+            <input id="event_date" type="date" />
+          </div>
+          <div>
+            <label>会場</label>
+            <input id="venue" placeholder="例：Spotify O-WEST" />
+          </div>
+        </div>
+        <label>招待特典の概要</label>
+        <input id="benefit_summary" placeholder="例：写メ券 / 囲み / 特典スライド" />
+        <label>チケット代の扱い</label>
+        <select id="ticket_policy">
+          <option value="negotiable">チケ代：要相談</option>
+          <option value="self_pay">チケ代：自己負担</option>
+          <option value="host_pay">チケ代：招待側負担</option>
+        </select>
+        <div style="margin-top:14px;">
+          <button class="like" id="btn-post" type="button">カードを公開する</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- タブ3: マッチ＆トーク -->
+    <section id="tab-matches" class="hidden">
+      <div class="card" id="matches-box">
+        <div class="profile-head">
+          <strong>マッチ中の相手</strong>
+          <button class="pass" id="btn-reload-matches" type="button" style="width:auto; padding:7px 14px;">更新</button>
+        </div>
+        <div id="matches-list" class="muted">ログインすると表示されます</div>
+      </div>
+
+      <div class="card hidden" id="chat-box">
+        <div class="profile-head">
+          <strong id="chat-title">トーク</strong>
+          <span class="pill ok" id="chat-status-pill">negotiating</span>
+        </div>
+
+        <div class="chat-grid">
+          <div class="agree-card">
+            <div style="font-weight:800; margin-bottom:4px;">条件合意カード</div>
+            <label>精算方法</label>
+            <input id="agree-payment" placeholder="例：PayPay / 現地手渡し / 招待側負担" />
+            <label>集合場所・時間</label>
+            <input id="agree-meetup" placeholder="例：17:30 上手扉前" />
+            <label>キャンセル連絡ルール</label>
+            <input id="agree-cancel" placeholder="例：前日22時まで連絡" />
+            <label class="check-row">
+              <input id="agree-newbie" type="checkbox" />
+              新規レギュレーションを確認済み
+            </label>
+            <div class="row">
+              <button class="pass" id="btn-save-agree" type="button">条件を保存</button>
+              <button class="secondary" id="btn-toggle-agree" type="button">合意を切替</button>
+            </div>
+            <div class="muted" id="agree-status" style="margin-top:8px;"></div>
+            <div style="margin-top:10px;">
+              <button class="ok-btn" id="btn-complete" type="button">交換完了にする</button>
+            </div>
+            <div class="muted" id="complete-status" style="margin-top:6px;"></div>
+          </div>
+
+          <div>
+            <div id="chat-log" class="chat-log"></div>
+            <div class="row">
+              <input id="chat-input" placeholder="メッセージを送る..." />
+              <button class="like" id="btn-send" type="button" style="flex:0 0 92px;">送信</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <button class="nav-btn active" data-tab="board" type="button">さがす</button>
+      <button class="nav-btn" data-tab="post" type="button">カード作成</button>
+      <button class="nav-btn" data-tab="matches" type="button">マッチ・トーク</button>
     </div>
-    <div id="posts-list" class="muted">読み込み中...</div>
-  </div>
+  </nav>
 
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -114,15 +456,22 @@
     let activeMatch = null;
     let msgChannel = null;
     let userMap = new Map();
+    const skippedPosts = new Set();
 
+    const authPill = document.getElementById("auth-pill");
+    const myCountPill = document.getElementById("my-count-pill");
     const authStatus = document.getElementById("auth-status");
-    const postBox = document.getElementById("post-box");
-    const matchesBox = document.getElementById("matches-box");
-    const chatBox = document.getElementById("chat-box");
     const btnLogout = document.getElementById("btn-logout");
     const postsList = document.getElementById("posts-list");
     const matchesList = document.getElementById("matches-list");
+    const chatBox = document.getElementById("chat-box");
     const chatLog = document.getElementById("chat-log");
+
+    const policyLabel = {
+      negotiable: "チケ代：要相談",
+      self_pay: "チケ代：自己負担",
+      host_pay: "チケ代：招待側負担"
+    };
 
     function esc(str) {
       return String(str ?? "")
@@ -130,6 +479,25 @@
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;");
     }
+
+    function switchTab(tab) {
+      document.getElementById("tab-board").classList.toggle("hidden", tab !== "board");
+      document.getElementById("tab-post").classList.toggle("hidden", tab !== "post");
+      document.getElementById("tab-matches").classList.toggle("hidden", tab !== "matches");
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+      });
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.onclick = () => {
+        if ((btn.dataset.tab === "post" || btn.dataset.tab === "matches") && !currentUser) {
+          alert("先にログインしてください");
+          return;
+        }
+        switchTab(btn.dataset.tab);
+      };
+    });
 
     async function fetchUsersMap(ids) {
       const uniqueIds = [...new Set((ids || []).filter(Boolean))];
@@ -150,18 +518,20 @@
         await fetchUsersMap([user.id]);
         const me = userMap.get(user.id);
         const myCount = me?.completed_count ?? 0;
-        authStatus.textContent = `ログイン中: ${user.email} / 交換実績 ${myCount}`;
-        postBox.style.display = "block";
-        matchesBox.style.display = "block";
-        btnLogout.style.display = "inline-block";
+        authPill.textContent = user.email;
+        myCountPill.textContent = `実績 ${myCount}`;
+        authStatus.textContent = "ログイン中";
+        btnLogout.classList.remove("hidden");
         await loadMatches();
       } else {
-        authStatus.textContent = "未ログイン（閲覧のみ可。応募・投稿・チャットにはログインが必要）";
-        postBox.style.display = "none";
-        matchesBox.style.display = "none";
-        chatBox.style.display = "none";
-        btnLogout.style.display = "none";
+        authPill.textContent = "未ログイン";
+        myCountPill.textContent = "実績 0";
+        authStatus.textContent = "カード閲覧はログイン不要";
+        btnLogout.classList.add("hidden");
+        chatBox.classList.add("hidden");
+        matchesList.textContent = "ログインすると表示されます";
         unsubscribeChat();
+        switchTab("board");
       }
     }
 
@@ -175,12 +545,13 @@
         postsList.textContent = "読み込みエラー: " + error.message;
         return;
       }
-      if (!posts || posts.length === 0) {
-        postsList.textContent = "まだ募集はありません";
+      const visiblePosts = (posts || []).filter(p => !skippedPosts.has(p.id));
+      if (visiblePosts.length === 0) {
+        postsList.innerHTML = `<div class="card muted">表示できるカードがありません。「更新」を押すか、カードを作成してみてください。</div>`;
         return;
       }
 
-      const authorIds = [...new Set(posts.map(p => p.author_id))];
+      const authorIds = [...new Set(visiblePosts.map(p => p.author_id))];
       const { data: authors } = await supabase
         .from("users")
         .select("id, display_name, x_handle, completed_count")
@@ -189,30 +560,62 @@
       const authorMap = new Map((authors || []).map(u => [u.id, u]));
       authorMap.forEach((v, k) => userMap.set(k, v));
 
-      postsList.innerHTML = posts.map(p => {
+      postsList.innerHTML = visiblePosts.map(p => {
         const author = authorMap.get(p.author_id);
+        const name = author?.display_name || "ユーザー";
+        const initial = esc(name.slice(0, 1).toUpperCase());
         const count = author?.completed_count ?? 0;
-        const handleText = author?.x_handle ? ` (@${esc(author.x_handle)})` : "";
-        const authorBadge = `投稿者: ${esc(author?.display_name || "ユーザー")}${handleText} / <strong>交換実績 ${count}</strong>`;
-
+        const handleText = author?.x_handle ? ` @${esc(author.x_handle)}` : "";
         const isOwner = currentUser && currentUser.id === p.author_id;
-        const btnHtml = !currentUser
-          ? `<span class="muted">応募するにはログイン</span>`
+
+        const actionsHtml = !currentUser
+          ? `<span class="muted">交換リクエストを送るにはログイン</span>`
           : isOwner
-            ? `<span class="muted">自分の募集</span>`
-            : `<button type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}">この募集に応募する</button>`;
+            ? `<span class="pill">自分のカード</span>`
+            : `<div class="row">
+                 <button class="pass" type="button" data-skip-post="${p.id}">パス</button>
+                 <button class="like" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}">♡ 交換リクエスト</button>
+               </div>`;
 
         return `
           <div class="card">
-            <div class="muted">${authorBadge}</div>
-            <div><strong>${esc(p.offer_group)}</strong> ↔ <strong>${esc(p.want_group)}</strong></div>
-            <div>${esc(p.event_date)} / ${esc(p.venue)}</div>
-            <div>特典: ${esc(p.benefit_summary)}（${esc(p.ticket_policy)}）</div>
-            <div style="margin-top:6px;">${btnHtml}</div>
+            <div class="profile-head">
+              <div class="avatar-row">
+                <div class="avatar">${initial}</div>
+                <div>
+                  <div style="font-weight:800;">${esc(name)}</div>
+                  <div class="muted">${handleText || "前アカ未設定"}</div>
+                </div>
+              </div>
+              <span class="pill brand">交換実績 ${count}</span>
+            </div>
+
+            <div class="swap-box">
+              <div class="swap-pair">
+                <div><span class="swap-badge">招待枠を出す</span>${esc(p.offer_group)}</div>
+                <span class="swap-heart">⇄</span>
+                <div style="text-align:right;"><span class="swap-badge">交換を希望</span>${esc(p.want_group)}</div>
+              </div>
+            </div>
+
+            <div class="tags">
+              <span class="tag">${esc(p.event_date)}</span>
+              <span class="tag">${esc(p.venue)}</span>
+              <span class="tag">特典: ${esc(p.benefit_summary)}</span>
+              <span class="tag">${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</span>
+            </div>
+
+            ${actionsHtml}
           </div>
         `;
       }).join("");
 
+      postsList.querySelectorAll("[data-skip-post]").forEach(btn => {
+        btn.onclick = () => {
+          skippedPosts.add(btn.dataset.skipPost);
+          loadPosts();
+        };
+      });
       postsList.querySelectorAll("[data-apply-post]").forEach(btn => {
         btn.onclick = () => applyToPost(btn.dataset.applyPost, btn.dataset.hostId);
       });
@@ -220,7 +623,7 @@
 
     async function applyToPost(postId, hostId) {
       if (!currentUser) return alert("ログインしてください");
-      if (currentUser.id === hostId) return alert("自分の募集には応募できません");
+      if (currentUser.id === hostId) return alert("自分のカードには送れません");
 
       const { data: existing } = await supabase
         .from("matches")
@@ -230,6 +633,7 @@
         .maybeSingle();
 
       if (existing) {
+        switchTab("matches");
         await openMatch(existing.id);
         return;
       }
@@ -245,8 +649,9 @@
         .select()
         .single();
 
-      if (error) return alert("応募エラー: " + error.message);
+      if (error) return alert("リクエストエラー: " + error.message);
       await loadMatches();
+      switchTab("matches");
       await openMatch(data.id);
     }
 
@@ -263,7 +668,7 @@
         return;
       }
       if (!matches || matches.length === 0) {
-        matchesList.textContent = "まだマッチはありません";
+        matchesList.textContent = "まだマッチはありません。「さがす」から交換リクエストを送ってみてください。";
         return;
       }
 
@@ -272,28 +677,29 @@
       );
       await fetchUsersMap([currentUser.id, ...partnerIds]);
 
-      const me = userMap.get(currentUser.id);
-      const myCount = me?.completed_count ?? 0;
+      matchesList.innerHTML = matches.map(m => {
+        const isHost = m.host_id === currentUser.id;
+        const role = isHost ? "募集主" : "応募者";
+        const partnerId = isHost ? m.guest_id : m.host_id;
+        const partner = userMap.get(partnerId);
+        const partnerName = esc(partner?.display_name || "相手");
+        const partnerHandle = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
+        const partnerCount = partner?.completed_count ?? 0;
 
-      matchesList.innerHTML =
-        `<div class="muted" style="margin-bottom:6px;">あなたの交換実績: <strong>${myCount}</strong></div>` +
-        matches.map(m => {
-          const isHost = m.host_id === currentUser.id;
-          const role = isHost ? "募集主" : "応募者";
-          const partnerId = isHost ? m.guest_id : m.host_id;
-          const partner = userMap.get(partnerId);
-          const partnerName = esc(partner?.display_name || "相手");
-          const partnerHandle = partner?.x_handle ? ` (@${esc(partner.x_handle)})` : "";
-          const partnerCount = partner?.completed_count ?? 0;
-
-          return `
-            <div class="card">
-              <div><strong>${role}</strong> / 状態: <strong>${esc(m.status)}</strong></div>
-              <div>相手: ${partnerName}${partnerHandle} / <strong>交換実績 ${partnerCount}</strong></div>
-              <button type="button" data-open-match="${m.id}">チャットを開く</button>
+        return `
+          <div class="card" style="background:var(--surface-2); box-shadow:none; margin-bottom:10px;">
+            <div class="profile-head" style="margin-bottom:6px;">
+              <strong>${partnerName}${partnerHandle}</strong>
+              <span class="pill ${m.status === "completed" ? "ok" : "brand"}">${esc(m.status)}</span>
             </div>
-          `;
-        }).join("");
+            <div class="tags" style="margin-bottom:8px;">
+              <span class="tag">${role}</span>
+              <span class="tag">相手の実績 ${partnerCount}</span>
+            </div>
+            <button class="secondary" type="button" data-open-match="${m.id}">トークを開く</button>
+          </div>
+        `;
+      }).join("");
 
       matchesList.querySelectorAll("[data-open-match]").forEach(btn => {
         btn.onclick = () => openMatch(btn.dataset.openMatch);
@@ -314,18 +720,18 @@
         .eq("id", matchId)
         .single();
 
-      if (error || !match) return alert("チャットを開けませんでした");
+      if (error || !match) return alert("トークを開けませんでした");
       activeMatch = match;
-      chatBox.style.display = "block";
+      chatBox.classList.remove("hidden");
 
       const partnerId = match.host_id === currentUser.id ? match.guest_id : match.host_id;
       await fetchUsersMap([partnerId]);
       const partner = userMap.get(partnerId);
       const partnerCount = partner?.completed_count ?? 0;
-      const partnerLabel = `${partner?.display_name || "相手"}（交換実績 ${partnerCount}）`;
 
       document.getElementById("chat-title").textContent =
-        `チャット：${partnerLabel} / ${match.status}`;
+        `${partner?.display_name || "相手"}（実績 ${partnerCount}）`;
+      document.getElementById("chat-status-pill").textContent = match.status;
 
       renderAgreementUI(match);
       await loadMessages(match.id);
@@ -341,10 +747,9 @@
       document.getElementById("agree-newbie").checked = Boolean(ag.newbie_rule_checked);
 
       document.getElementById("agree-status").textContent =
-        `合意状況 → 募集主: ${ag.host_agreed ? "OK" : "未"} / 応募者: ${ag.guest_agreed ? "OK" : "未"}`;
-
+        `合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 応募者 ${ag.guest_agreed ? "OK" : "未"}`;
       document.getElementById("complete-status").textContent =
-        `完了申告 → 募集主: ${match.host_completed ? "済" : "未"} / 応募者: ${match.guest_completed ? "済" : "未"}`;
+        `完了申告：募集主 ${match.host_completed ? "済" : "未"} / 応募者 ${match.guest_completed ? "済" : "未"}`;
     }
 
     async function saveAgreement(toggleMyAgreement = false) {
@@ -379,6 +784,7 @@
 
       if (error) return alert("合意カード更新エラー: " + error.message);
       activeMatch = data;
+      document.getElementById("chat-status-pill").textContent = data.status;
       renderAgreementUI(data);
       await loadMatches();
     }
@@ -404,6 +810,7 @@
 
       if (error) return alert("完了更新エラー: " + error.message);
       activeMatch = data;
+      document.getElementById("chat-status-pill").textContent = data.status;
       renderAgreementUI(data);
       await refreshSession();
       await loadPosts();
@@ -423,8 +830,8 @@
       chatLog.innerHTML = (data || []).map(m => {
         const mine = currentUser && m.sender_id === currentUser.id;
         return `
-          <div class="msg">
-            <div class="msg-meta">${mine ? "自分" : "相手"} / ${esc(new Date(m.created_at).toLocaleTimeString("ja-JP"))}</div>
+          <div class="msg ${mine ? "mine" : "other"}">
+            <div class="msg-meta">${mine ? "自分" : "相手"} · ${esc(new Date(m.created_at).toLocaleTimeString("ja-JP"))}</div>
             <div>${esc(m.body)}</div>
           </div>
         `;
@@ -497,6 +904,7 @@
       const { error } = await supabase.from("posts").insert(payload);
       if (error) return alert("投稿エラー: " + error.message);
       await loadPosts();
+      switchTab("board");
     };
 
     document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
