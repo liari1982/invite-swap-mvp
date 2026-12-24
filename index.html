@@ -97,6 +97,11 @@
     .chat-lock{padding:2px 0 8px;color:var(--muted);font-size:11.5px;margin-bottom:6px}
     .chat-log{max-height:300px;min-height:44px;overflow-y:auto;border:1px solid var(--line);border-radius:4px;padding:10px;background:#fff;margin-bottom:8px;display:flex;flex-direction:column}
     .chat-empty{font-size:11.5px;color:var(--muted)}
+    .msg-image{display:block;max-width:220px;width:100%;height:auto;border-radius:4px;margin-top:4px}
+    .image-preview{display:flex;align-items:center;gap:8px;margin:6px 0}
+    .image-preview img{width:56px;height:56px;object-fit:cover;border:1px solid var(--line);border-radius:4px}
+    .image-preview .secondary{width:auto;padding:4px 10px;font-size:12px}
+    .attach-label{display:inline-block;width:auto;align-self:flex-start;border:1px solid var(--line);border-radius:4px;padding:6px 10px;font-size:12.5px;cursor:pointer;background:#fff;margin:6px 0 0}
     .msg{padding:9px 13px;border-radius:16px 16px 16px 5px;margin-bottom:9px;background:#fff;border:1px solid var(--line);font-size:14px;max-width:88%;align-self:flex-start;word-break:break-word}
     .msg.mine{background:linear-gradient(120deg,#a63d40,#b23a48);border:none;color:#fff;border-radius:16px 16px 5px 16px;align-self:flex-end}
     .msg.mine .msg-meta{color:#f0e0dc}
@@ -468,6 +473,9 @@
                 <input id="chat-input" placeholder="メッセージを入力..." />
                 <button class="primary" id="btn-send" type="button" style="flex:0 0 88px;">送信</button>
               </div>
+              <label class="attach-label" for="chat-image">画像を添付</label>
+              <input id="chat-image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" />
+              <div id="chat-image-preview"></div>
             </div>
             <div class="match-section">
               <strong style="font-size:13px;">当日評価（良い・普通で実績加算）</strong>
@@ -558,6 +566,8 @@
     );
 
     let currentUser = null;
+    let chatImageFile = null;
+    const broadcastImageFiles = new Map();
     let activeMatch = null;
     let msgChannel = null;
     let allPosts = [];
@@ -725,6 +735,55 @@
 
       const { data } = supabase.storage.from("post-images").getPublicUrl(path);
       return data.publicUrl;
+    }
+
+    // メッセージ画像: 非公開バケット message-images に保存し、表示は署名付きURLのみ。
+    // パスは 送信者ID/UUID.拡張子。一斉送信では同じパスを全員分の行に入れ、
+    // 閲覧可否はStorageポリシーが「そのパスを参照するメッセージの当事者か」で判定する。
+    const MESSAGE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+    function validateMessageImage(file) {
+      if (!file) return null;
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type))
+        return "画像はJPEG・PNG・WebP・GIF形式で添付してください";
+      if (file.size > MESSAGE_IMAGE_MAX_BYTES)
+        return "画像は10MBまで添付できます";
+      return null;
+    }
+
+    async function uploadMessageImage(file) {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const path = `${currentUser.id}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage
+        .from("message-images")
+        .upload(path, file, { upsert: false, contentType: file.type });
+      if (error) {
+        if (/bucket not found/i.test(error.message || ""))
+          throw new Error("画像送信の準備がまだ完了していません（管理者設定待ちです）");
+        throw new Error("画像アップロードエラー: " + error.message);
+      }
+      return path;
+    }
+
+    async function removeMessageImage(path) {
+      if (path) await supabase.storage.from("message-images").remove([path]);
+    }
+
+    function renderImagePreview(container, file, onClear) {
+      container.innerHTML = "";
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const wrap = document.createElement("div");
+      wrap.className = "image-preview";
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = "添付画像プレビュー";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secondary";
+      btn.textContent = "取り消し";
+      btn.onclick = () => { URL.revokeObjectURL(url); onClear(); };
+      wrap.append(img, btn);
+      container.appendChild(wrap);
     }
 
     async function deletePost(postId) {
@@ -1439,6 +1498,8 @@
             </div>
             <div class="meta">送信先：${esc(names)}</div>
             <textarea data-broadcast-input="${postId}" placeholder="例：親番号は〇〇です。集合は17:30に上手扉前でお願いします。">${esc(drafts.get(postId) || "")}</textarea>
+            <label class="attach-label">画像を添付<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-broadcast-image="${postId}" /></label>
+            <div data-broadcast-preview></div>
             <div style="margin-top:8px;">
               <button class="primary" type="button" data-broadcast-send="${postId}" style="width:auto; padding:8px 16px;">${ms.length}人に一斉送信</button>
             </div>
@@ -1450,6 +1511,22 @@
       list.querySelectorAll("[data-broadcast-send]").forEach(btn => {
         btn.onclick = () => sendBroadcast(btn.dataset.broadcastSend, btn.closest("[data-broadcast-card]"));
       });
+      list.querySelectorAll("[data-broadcast-card]").forEach(card => {
+        const postId = card.dataset.broadcastCard;
+        const preview = card.querySelector("[data-broadcast-preview]");
+        const showPreview = () => renderImagePreview(preview, broadcastImageFiles.get(postId), () => {
+          broadcastImageFiles.delete(postId);
+          showPreview();
+        });
+        showPreview();
+        card.querySelector("[data-broadcast-image]").onchange = (e) => {
+          const file = e.target.files?.[0] || null;
+          const err = validateMessageImage(file);
+          if (err) { alert(err); e.target.value = ""; return; }
+          if (file) broadcastImageFiles.set(postId, file);
+          showPreview();
+        };
+      });
     }
 
     async function sendBroadcast(postId, card) {
@@ -1457,7 +1534,8 @@
       const input = card.querySelector("[data-broadcast-input]");
       const status = card.querySelector("[data-broadcast-status]");
       const body = input.value.trim();
-      if (!body) return alert("メッセージを入力してください");
+      const imageFile = broadcastImageFiles.get(postId) || null;
+      if (!body && !imageFile) return alert("メッセージか画像を入力してください");
 
       // 送信直前に最新のマッチ状態で送信先を確定する（未合意・キャンセル済みには送らない）
       const { data: fresh, error: fetchError } = await supabase
@@ -1469,19 +1547,32 @@
       const recipients = (fresh || []).filter(m => canChat(m));
       if (recipients.length === 0) return alert("合意済みの参加者がいないため送信できません");
 
-      if (!confirm(`${recipients.length}人に送信します。よろしいですか？\n\n${body}`)) return;
+      if (!confirm(`${recipients.length}人に送信します。よろしいですか？\n\n${body}${imageFile ? "\n（画像添付あり）" : ""}`)) return;
 
       const btn = card.querySelector("[data-broadcast-send]");
       btn.disabled = true;
-      status.textContent = "送信中...";
-      const rows = recipients.map(m => ({ match_id: m.id, sender_id: currentUser.id, body }));
-      const { error } = await supabase.from("messages").insert(rows);
-      btn.disabled = false;
-      if (error) {
+      let imagePath = null;
+      try {
+        if (imageFile) {
+          status.textContent = "画像をアップロード中...";
+          imagePath = await uploadMessageImage(imageFile);
+        }
+        status.textContent = "送信中...";
+        const rows = recipients.map(m => imagePath
+          ? { match_id: m.id, sender_id: currentUser.id, body: body || null, image_path: imagePath }
+          : { match_id: m.id, sender_id: currentUser.id, body });
+        const { error } = await supabase.from("messages").insert(rows);
+        if (error) throw new Error("一斉送信エラー: " + error.message);
+      } catch (e) {
+        await removeMessageImage(imagePath);
+        btn.disabled = false;
         status.textContent = "";
-        return alert("一斉送信エラー: " + error.message);
+        return alert(e.message);
       }
+      btn.disabled = false;
       input.value = "";
+      broadcastImageFiles.delete(postId);
+      renderBroadcast();
       status.textContent = `${recipients.length}人に送信しました`;
       if (activeMatch && recipients.some(m => m.id === activeMatch.id)) {
         await loadMessages(activeMatch.id);
@@ -1499,12 +1590,26 @@
         chatLog.textContent = "読み込みエラー: " + error.message;
         return;
       }
+      const imagePaths = [...new Set((data || []).map(m => m.image_path).filter(Boolean))];
+      const signedUrls = new Map();
+      if (imagePaths.length) {
+        const { data: signed } = await supabase.storage
+          .from("message-images")
+          .createSignedUrls(imagePaths, 3600);
+        (signed || []).forEach(item => {
+          if (item.signedUrl) signedUrls.set(item.path, item.signedUrl);
+        });
+      }
       chatLog.innerHTML = (data || []).map(m => {
         const mine = currentUser && m.sender_id === currentUser.id;
+        const url = m.image_path ? signedUrls.get(m.image_path) : null;
         return `
           <div class="msg ${mine ? "mine" : ""}">
             <div class="msg-meta">${mine ? "自分" : "相手"} / ${esc(new Date(m.created_at).toLocaleTimeString("ja-JP"))}</div>
-            <div>${esc(m.body)}</div>
+            ${m.body ? `<div>${esc(m.body)}</div>` : ""}
+            ${m.image_path ? (url
+              ? `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="msg-image" src="${esc(url)}" alt="添付画像" loading="lazy" /></a>`
+              : `<div class="muted">画像を表示できません</div>`) : ""}
           </div>
         `;
       }).join("") || `<div class="chat-empty">メッセージはまだありません</div>`;
@@ -1524,11 +1629,34 @@
       if (!canChat(activeMatch)) return alert("双方が合意するとメッセージを送れるようになります");
       const input = document.getElementById("chat-input");
       const body = input.value.trim();
-      if (!body) return;
+      if (!body && !chatImageFile) return;
 
-      const { error } = await supabase.from("messages").insert({ match_id: activeMatch.id, sender_id: currentUser.id, body });
-      if (error) return alert("送信エラー: " + error.message);
+      const btn = document.getElementById("btn-send");
+      btn.disabled = true;
+      const originalLabel = btn.textContent;
+      let imagePath = null;
+      try {
+        if (chatImageFile) {
+          btn.textContent = "送信中...";
+          imagePath = await uploadMessageImage(chatImageFile);
+        }
+        const { error } = await supabase.from("messages")
+          .insert(imagePath
+            ? { match_id: activeMatch.id, sender_id: currentUser.id, body: body || null, image_path: imagePath }
+            : { match_id: activeMatch.id, sender_id: currentUser.id, body });
+        if (error) throw new Error("送信エラー: " + error.message);
+      } catch (e) {
+        await removeMessageImage(imagePath);
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+        return alert(e.message);
+      }
+      btn.disabled = false;
+      btn.textContent = originalLabel;
       input.value = "";
+      chatImageFile = null;
+      document.getElementById("chat-image").value = "";
+      renderImagePreview(document.getElementById("chat-image-preview"), null, () => {});
       await loadMessages(activeMatch.id);
     }
 
@@ -1767,6 +1895,17 @@
     document.getElementById("btn-submit-review").onclick = submitReview;
     document.getElementById("btn-toggle-cancel").onclick = toggleCancelAgreement;
     document.getElementById("btn-send").onclick = sendMessage;
+    document.getElementById("chat-image").onchange = (e) => {
+      const file = e.target.files?.[0] || null;
+      const err = validateMessageImage(file);
+      if (err) { alert(err); e.target.value = ""; return; }
+      chatImageFile = file;
+      renderImagePreview(document.getElementById("chat-image-preview"), chatImageFile, () => {
+        chatImageFile = null;
+        document.getElementById("chat-image").value = "";
+        renderImagePreview(document.getElementById("chat-image-preview"), null, () => {});
+      });
+    };
     document.getElementById("chat-input").onkeydown = (e) => { if (e.key === "Enter") sendMessage(); };
     document.getElementById("btn-reload-posts").onclick = loadPosts;
     document.getElementById("btn-reload-matches").onclick = loadMatches;
