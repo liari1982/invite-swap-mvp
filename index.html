@@ -113,6 +113,7 @@
     let currentUser = null;
     let activeMatch = null;
     let msgChannel = null;
+    let userMap = new Map();
 
     const authStatus = document.getElementById("auth-status");
     const postBox = document.getElementById("post-box");
@@ -130,11 +131,26 @@
         .replaceAll(">", "&gt;");
     }
 
+    async function fetchUsersMap(ids) {
+      const uniqueIds = [...new Set((ids || []).filter(Boolean))];
+      if (uniqueIds.length === 0) return new Map();
+      const { data } = await supabase
+        .from("users")
+        .select("id, display_name, x_handle, completed_count")
+        .in("id", uniqueIds);
+      const map = new Map((data || []).map(u => [u.id, u]));
+      map.forEach((v, k) => userMap.set(k, v));
+      return map;
+    }
+
     async function refreshSession() {
       const { data: { user } } = await supabase.auth.getUser();
       currentUser = user;
       if (user) {
-        authStatus.textContent = "ログイン中: " + user.email;
+        await fetchUsersMap([user.id]);
+        const me = userMap.get(user.id);
+        const myCount = me?.completed_count ?? 0;
+        authStatus.textContent = `ログイン中: ${user.email} / 交換実績 ${myCount}`;
         postBox.style.display = "block";
         matchesBox.style.display = "block";
         btnLogout.style.display = "inline-block";
@@ -150,7 +166,7 @@
     }
 
     async function loadPosts() {
-      const { data, error } = await supabase
+      const { data: posts, error } = await supabase
         .from("posts")
         .select("*")
         .order("created_at", { ascending: false });
@@ -159,20 +175,36 @@
         postsList.textContent = "読み込みエラー: " + error.message;
         return;
       }
-      if (!data || data.length === 0) {
+      if (!posts || posts.length === 0) {
         postsList.textContent = "まだ募集はありません";
         return;
       }
 
-      postsList.innerHTML = data.map(p => {
+      const authorIds = [...new Set(posts.map(p => p.author_id))];
+      const { data: authors } = await supabase
+        .from("users")
+        .select("id, display_name, x_handle, completed_count")
+        .in("id", authorIds);
+
+      const authorMap = new Map((authors || []).map(u => [u.id, u]));
+      authorMap.forEach((v, k) => userMap.set(k, v));
+
+      postsList.innerHTML = posts.map(p => {
+        const author = authorMap.get(p.author_id);
+        const count = author?.completed_count ?? 0;
+        const handleText = author?.x_handle ? ` (@${esc(author.x_handle)})` : "";
+        const authorBadge = `投稿者: ${esc(author?.display_name || "ユーザー")}${handleText} / <strong>交換実績 ${count}</strong>`;
+
         const isOwner = currentUser && currentUser.id === p.author_id;
         const btnHtml = !currentUser
           ? `<span class="muted">応募するにはログイン</span>`
           : isOwner
             ? `<span class="muted">自分の募集</span>`
             : `<button type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}">この募集に応募する</button>`;
+
         return `
           <div class="card">
+            <div class="muted">${authorBadge}</div>
             <div><strong>${esc(p.offer_group)}</strong> ↔ <strong>${esc(p.want_group)}</strong></div>
             <div>${esc(p.event_date)} / ${esc(p.venue)}</div>
             <div>特典: ${esc(p.benefit_summary)}（${esc(p.ticket_policy)}）</div>
@@ -190,7 +222,6 @@
       if (!currentUser) return alert("ログインしてください");
       if (currentUser.id === hostId) return alert("自分の募集には応募できません");
 
-      // 既存マッチがあれば開く
       const { data: existing } = await supabase
         .from("matches")
         .select("*")
@@ -221,7 +252,7 @@
 
     async function loadMatches() {
       if (!currentUser) return;
-      const { data, error } = await supabase
+      const { data: matches, error } = await supabase
         .from("matches")
         .select("*")
         .or(`host_id.eq.${currentUser.id},guest_id.eq.${currentUser.id}`)
@@ -231,21 +262,38 @@
         matchesList.textContent = "マッチ取得エラー: " + error.message;
         return;
       }
-      if (!data || data.length === 0) {
+      if (!matches || matches.length === 0) {
         matchesList.textContent = "まだマッチはありません";
         return;
       }
 
-      matchesList.innerHTML = data.map(m => {
-        const role = m.host_id === currentUser.id ? "募集主" : "応募者";
-        return `
-          <div class="card">
-            <div><strong>${role}</strong> / 状態: <strong>${esc(m.status)}</strong></div>
-            <div class="muted">Match ID: ${esc(m.id.slice(0, 8))}...</div>
-            <button type="button" data-open-match="${m.id}">チャットを開く</button>
-          </div>
-        `;
-      }).join("");
+      const partnerIds = matches.map(m =>
+        m.host_id === currentUser.id ? m.guest_id : m.host_id
+      );
+      await fetchUsersMap([currentUser.id, ...partnerIds]);
+
+      const me = userMap.get(currentUser.id);
+      const myCount = me?.completed_count ?? 0;
+
+      matchesList.innerHTML =
+        `<div class="muted" style="margin-bottom:6px;">あなたの交換実績: <strong>${myCount}</strong></div>` +
+        matches.map(m => {
+          const isHost = m.host_id === currentUser.id;
+          const role = isHost ? "募集主" : "応募者";
+          const partnerId = isHost ? m.guest_id : m.host_id;
+          const partner = userMap.get(partnerId);
+          const partnerName = esc(partner?.display_name || "相手");
+          const partnerHandle = partner?.x_handle ? ` (@${esc(partner.x_handle)})` : "";
+          const partnerCount = partner?.completed_count ?? 0;
+
+          return `
+            <div class="card">
+              <div><strong>${role}</strong> / 状態: <strong>${esc(m.status)}</strong></div>
+              <div>相手: ${partnerName}${partnerHandle} / <strong>交換実績 ${partnerCount}</strong></div>
+              <button type="button" data-open-match="${m.id}">チャットを開く</button>
+            </div>
+          `;
+        }).join("");
 
       matchesList.querySelectorAll("[data-open-match]").forEach(btn => {
         btn.onclick = () => openMatch(btn.dataset.openMatch);
@@ -269,7 +317,15 @@
       if (error || !match) return alert("チャットを開けませんでした");
       activeMatch = match;
       chatBox.style.display = "block";
-      document.getElementById("chat-title").textContent = `チャット（${match.id.slice(0, 8)}... / ${match.status}）`;
+
+      const partnerId = match.host_id === currentUser.id ? match.guest_id : match.host_id;
+      await fetchUsersMap([partnerId]);
+      const partner = userMap.get(partnerId);
+      const partnerCount = partner?.completed_count ?? 0;
+      const partnerLabel = `${partner?.display_name || "相手"}（交換実績 ${partnerCount}）`;
+
+      document.getElementById("chat-title").textContent =
+        `チャット：${partnerLabel} / ${match.status}`;
 
       renderAgreementUI(match);
       await loadMessages(match.id);
@@ -349,7 +405,8 @@
       if (error) return alert("完了更新エラー: " + error.message);
       activeMatch = data;
       renderAgreementUI(data);
-      await loadMatches();
+      await refreshSession();
+      await loadPosts();
     }
 
     async function loadMessages(matchId) {
