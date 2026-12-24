@@ -56,6 +56,47 @@
     .footer-link{margin-top:18px;text-align:center;font-size:13.5px;color:var(--muted)}
     .footer-link a{color:var(--red);font-weight:800;text-decoration:none}
     .hidden{display:none!important}
+
+    /* チケットサイト風モック: indexと角丸・影を揃える */
+    body{background:var(--bg)}
+    .panel{border-radius:14px;box-shadow:0 2px 10px rgba(90,50,45,.06)}
+    input,button{border-radius:10px}
+
+    /* ===== フラット化: 角丸カード/影/グラデーション/ピルを外し、区切り線のみで構成 ===== */
+    :root{--bg:#ffffff;--line:#e3ddd9;--radius:4px;--shadow:none;--grad:#a63d40}
+    body{background:#fff}
+    header{background:#fff;backdrop-filter:none;box-shadow:none;border-bottom:1px solid var(--line)}
+    .logo-mark{border-radius:4px;background:var(--red);box-shadow:none}
+    .hero h1 .grad{background:none;color:var(--red)}
+    .steps span{border-radius:3px;box-shadow:none;background:#fff}
+    .panel{background:transparent;border:none;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:20px 0}
+    .panel::before{display:none}
+    input,button{border-radius:4px;border:1px solid #c9c0ba;background:#fff}
+    input:focus{box-shadow:none;background:#fff}
+    input[aria-invalid="true"]{box-shadow:none}
+    .pw-toggle{border-radius:3px}
+    button.primary{background:var(--red);box-shadow:none}
+    button.secondary{background:#fff}
+    .notice{border-radius:4px}
+    .status{border-radius:4px}
+    .resend-box{border-radius:4px;background:#fff}
+
+    /* チケプラ/チケット流通へ一段寄せ: 見出し帯・左寄せ */
+    .header-inner{padding:8px 12px}
+    .logo{font-size:18px}
+    .logo-mark{width:28px;height:28px;font-size:15px}
+    .logo small{display:inline;margin-left:8px;font-size:9.5px}
+    main{margin:0 auto 48px;padding:0 12px}
+    .hero{text-align:left;background:#f4f1ef;border-left:4px solid var(--red);margin:18px -12px 0;padding:12px}
+    .hero h1{font-size:19px;margin:0 0 4px}
+    .hero h1 br{display:none}
+    .hero p{font-size:12.5px}
+    .steps{justify-content:flex-start;gap:0;margin-top:10px}
+    .steps span{border:none;border-right:1px solid #d8d0cb;background:transparent;padding:2px 10px;font-size:11.5px;color:var(--ink)}
+    .steps span:first-child{padding-left:0}
+    .steps span:last-child{border-right:none}
+    .panel{border-top:none;padding:16px 0}
+    input,button{padding:11px 12px}
   </style>
 </head>
 <body>
