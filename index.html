@@ -297,6 +297,25 @@
     .rating-summary .r-bad{color:var(--red)}
     .acc-rating{font-size:13px;margin:0 0 14px}
     .acc-rating:empty{display:none}
+    /* ===== アカウント画面: 紹介画像モック風プロフィール ===== */
+    .acc-profile{display:flex;align-items:center;gap:14px;padding:18px 0 16px}
+    .acc-avatar{width:56px;height:56px;border-radius:50%;flex:none;background:var(--red);color:#fff;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1}
+    .acc-profile-main{min-width:0}
+    .acc-name{font-size:19px;font-weight:900;line-height:1.35;word-break:break-word}
+    .acc-handle{font-size:13px;color:var(--muted);margin-top:2px;word-break:break-all}
+    .acc-handle:empty{display:none}
+    .acc-stats{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 0 4px}
+    .acc-stats>div{flex:1;text-align:center;padding:13px 0 11px;line-height:1.25;min-width:0}
+    .acc-stats>div+div{border-left:1px solid var(--line)}
+    .acc-stats .n{font-size:24px;font-weight:900}
+    .acc-stats .n.red{color:var(--red)}
+    .acc-stats .l{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:3px}
+    .acc-sec-label{font-size:14px;font-weight:900;margin:22px 0 2px}
+    .acc-sec-label small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:8px}
+    .acc-email-row{display:flex;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+    .acc-email-row .kv-label{flex:0 0 64px}
+    .acc-actions{margin-top:16px}
+    .acc-logout{margin-top:10px}
   </style>
 </head>
 <body>
@@ -545,20 +564,32 @@
       <div class="panel">
         <div class="panel-head">
           <h2 class="panel-title">アカウント</h2>
-          <span class="badge brand" id="acc-count-badge">交換実績 0</span>
         </div>
-        <div class="acc-rating" id="acc-rating-summary"></div>
-        <div class="kv">
+        <div class="acc-profile">
+          <div class="acc-avatar" id="acc-avatar" aria-hidden="true">枠</div>
+          <div class="acc-profile-main">
+            <div class="acc-name" id="acc-profile-name">ユーザー</div>
+            <div class="acc-handle" id="acc-profile-handle"></div>
+          </div>
+        </div>
+        <div class="acc-stats" id="acc-rating-summary" aria-label="交換実績と評価の内訳">
+          <div><div class="n red" id="acc-count">0</div><div class="l">実績</div></div>
+          <div><div class="n" id="acc-good">0</div><div class="l">良い</div></div>
+          <div><div class="n" id="acc-ok">0</div><div class="l">普通</div></div>
+          <div><div class="n" id="acc-bad">0</div><div class="l">悪い</div></div>
+        </div>
+        <div class="acc-email-row">
           <div class="kv-label">メール</div>
           <div class="kv-val" id="acc-email">-</div>
         </div>
+        <div class="acc-sec-label">プロフィール編集<small>募集カードに表示されます</small></div>
         <label for="acc-display-name">表示名</label>
         <input id="acc-display-name" type="text" placeholder="例：ゆき" />
         <label for="acc-x-handle">XのID（@なし）</label>
         <input id="acc-x-handle" type="text" placeholder="例：yuki_otaku" />
-        <div class="row" style="margin-top:12px;">
+        <div class="acc-actions">
           <button class="primary" id="btn-save-profile" type="button">プロフィールを保存</button>
-          <button class="secondary" id="btn-logout" type="button">ログアウト</button>
+          <button class="secondary acc-logout" id="btn-logout" type="button">ログアウト</button>
         </div>
         <div class="muted" id="acc-status" style="margin-top:8px;"></div>
       </div>
@@ -738,11 +769,16 @@
 
     function renderAccountUI(user, me) {
       document.getElementById("acc-email").textContent = user?.email || "-";
-      document.getElementById("acc-count-badge").textContent = `交換実績 ${me?.completed_count ?? 0}`;
+      const displayName = (me?.display_name || "").trim();
+      const xHandle = (me?.x_handle || "").replace(/^@/, "").trim();
+      document.getElementById("acc-profile-name").textContent = displayName || "ユーザー";
+      document.getElementById("acc-profile-handle").textContent = xHandle ? `@${xHandle}` : "";
+      document.getElementById("acc-avatar").textContent = displayName ? [...displayName][0] : "枠";
+      document.getElementById("acc-count").textContent = me?.completed_count ?? 0;
       const myRating = user ? ratingMap.get(user.id) : null;
-      document.getElementById("acc-rating-summary").innerHTML = myRating
-        ? `これまでの評価　<span class="rating-summary"><span class="r-good">良い ${myRating.good_count}</span>・普通 ${myRating.ok_count}・<span class="r-bad">悪い ${myRating.bad_count}</span></span>`
-        : "";
+      document.getElementById("acc-good").textContent = myRating?.good_count ?? 0;
+      document.getElementById("acc-ok").textContent = myRating?.ok_count ?? 0;
+      document.getElementById("acc-bad").textContent = myRating?.bad_count ?? 0;
       document.getElementById("acc-display-name").value = me?.display_name || "";
       document.getElementById("acc-x-handle").value = me?.x_handle || "";
     }
