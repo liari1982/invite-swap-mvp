@@ -168,6 +168,12 @@
     header{background:#fff;backdrop-filter:none;box-shadow:none;border-bottom:1px solid var(--line)}
     .logo-mark{border-radius:4px;background:var(--red);box-shadow:none}
     .badge{border-radius:3px;background:#fff}
+    .bulk-review-row{display:flex;gap:8px}
+    .bulk-review-row button{flex:1;width:auto;padding:10px 0;font-size:14px;border-radius:8px;background:#fff;border:1px solid #e3c8c4;color:#8c2f36;box-shadow:none}
+    .bulk-review-row button:active{background:#f8e7e2}
+    .bulk-review-targets{display:flex;flex-direction:column;gap:2px}
+    .bulk-review-targets label{display:flex;align-items:center;gap:8px;font-size:14px;padding:4px 0;cursor:pointer}
+    .bulk-review-targets input{width:auto;padding:0;accent-color:#a63d40}
     .badge.brand{background:#fdf6f4}
     .header-btn{border-radius:4px}
     main{margin-top:0}
@@ -480,6 +486,14 @@
         </div>
         <p class="muted" style="margin:0 0 4px;">同じ募集で合意済みの参加者全員に、同じメッセージを送れます（親番号の共有などに）。</p>
         <div id="broadcast-list"></div>
+      </div>
+
+      <div class="panel hidden" id="bulk-review-box">
+        <div class="panel-head">
+          <h2 class="panel-title">一括評価</h2>
+        </div>
+        <p class="muted" style="margin:0 0 4px;">同じ募集で合意済みで、まだ評価していない参加者全員に、同じ評価をまとめて付けられます。</p>
+        <div id="bulk-review-list"></div>
       </div>
 
       <div class="panel" id="matches-box">
@@ -1465,6 +1479,7 @@
       if (!matches || matches.length === 0) {
         await refreshBadges();
         renderBroadcast();
+        renderBulkReview();
         matchesList.textContent = "まだマッチはありません。募集一覧から参加したいライブを選んでください。";
         return;
       }
@@ -1473,6 +1488,7 @@
       await fetchUsersMap([currentUser.id, ...partnerIds]);
       await refreshBadges();
       renderBroadcast();
+      renderBulkReview();
 
       matchesList.innerHTML = matches.map(m => {
         const isHost = m.host_id === currentUser.id;
@@ -2006,6 +2022,138 @@
       if (activeMatch && recipients.some(m => m.id === activeMatch.id)) {
         await loadMessages(activeMatch.id);
       }
+    }
+
+    // 一括評価の対象: 自分の募集で合意済み（agreed/completed）かつ
+    // 自分（募集主）がまだ評価していないマッチ。キャンセル・未合意・評価済みは除外
+    function bulkReviewGroups() {
+      const groups = new Map();
+      allMatches
+        .filter(m => currentUser && m.host_id === currentUser.id && canChat(m) && !m.agreement?.host_review)
+        .forEach(m => {
+          if (!groups.has(m.post_id)) groups.set(m.post_id, []);
+          groups.get(m.post_id).push(m);
+        });
+      return groups;
+    }
+
+    function renderBulkReview() {
+      const box = document.getElementById("bulk-review-box");
+      const list = document.getElementById("bulk-review-list");
+      const groups = bulkReviewGroups();
+      if (!currentUser || groups.size === 0) {
+        box.classList.add("hidden");
+        list.innerHTML = "";
+        return;
+      }
+      // 再描画でチェック状態が戻らないよう退避する（新規の相手は初期チェック済み）
+      const checkedState = new Map();
+      list.querySelectorAll("[data-bulk-target]").forEach(el => checkedState.set(el.value, el.checked));
+
+      box.classList.remove("hidden");
+      list.innerHTML = [...groups.entries()].map(([postId, ms]) => {
+        const post = postMap.get(postId);
+        const targets = ms.map(m => {
+          const partner = userMap.get(m.guest_id);
+          const handleText = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
+          const checked = checkedState.has(m.id) ? checkedState.get(m.id) : true;
+          return `<label><input type="checkbox" data-bulk-target="${postId}" value="${m.id}" ${checked ? "checked" : ""} />${esc(partner?.display_name || "相手")}${handleText}</label>`;
+        }).join("");
+        const selectedCount = ms.filter(m => !checkedState.has(m.id) || checkedState.get(m.id)).length;
+        return `
+          <div class="item" data-bulk-review-card="${postId}">
+            <div class="item-top">
+              <strong>${esc(post?.offer_group || "ライブ招待")}</strong>
+              <span class="badge brand" data-bulk-count>対象 ${selectedCount}人</span>
+            </div>
+            <div class="bulk-review-targets">${targets}</div>
+            <div class="meta">チェックを外した人は一括評価の対象から外れます（個別に評価できます）。</div>
+            <div class="bulk-review-row">
+              <button type="button" data-bulk-review="${postId}" data-rating="good">良い</button>
+              <button type="button" data-bulk-review="${postId}" data-rating="ok">普通</button>
+              <button type="button" data-bulk-review="${postId}" data-rating="bad">悪い</button>
+            </div>
+            <div class="muted" data-bulk-review-status style="margin-top:2px;"></div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-bulk-review-card]").forEach(card => {
+        const syncCount = () => {
+          const n = card.querySelectorAll("[data-bulk-target]:checked").length;
+          card.querySelector("[data-bulk-count]").textContent = `対象 ${n}人`;
+          card.querySelectorAll("[data-bulk-review]").forEach(b => { b.disabled = n === 0; });
+        };
+        card.querySelectorAll("[data-bulk-target]").forEach(el => { el.onchange = syncCount; });
+        syncCount();
+      });
+      list.querySelectorAll("[data-bulk-review]").forEach(btn => {
+        btn.onclick = () => submitBulkReview(btn.dataset.bulkReview, btn.dataset.rating, btn.closest("[data-bulk-review-card]"));
+      });
+    }
+
+    async function submitBulkReview(postId, rating, card) {
+      if (!card || !currentUser) return;
+      const ratingLabel = { good: "良い", ok: "普通", bad: "悪い" }[rating];
+      const status = card.querySelector("[data-bulk-review-status]");
+
+      // 実行直前に最新のマッチ状態で対象を確定する
+      const { data: fresh, error: fetchError } = await supabase
+        .from("matches")
+        .select("*")
+        .eq("post_id", postId)
+        .eq("host_id", currentUser.id);
+      if (fetchError) return alert("対象の取得エラー: " + fetchError.message);
+      const selectedIds = new Set([...card.querySelectorAll("[data-bulk-target]:checked")].map(el => el.value));
+      if (selectedIds.size === 0) return alert("評価する相手にチェックを入れてください");
+      const targets = (fresh || []).filter(m => selectedIds.has(m.id) && canChat(m) && !m.agreement?.host_review);
+      if (targets.length === 0) {
+        alert("チェックした相手はすでに評価済みか、評価できない状態です");
+        await loadMatches();
+        return;
+      }
+
+      if (!confirm(`${targets.length}人に「${ratingLabel}」で一括評価します。よろしいですか？\n\n評価はあとから変更できません。コメントは付きません。`)) return;
+
+      const buttons = card.querySelectorAll("[data-bulk-review]");
+      buttons.forEach(b => { b.disabled = true; });
+      let done = 0;
+      let failed = 0;
+      for (const target of targets) {
+        status.textContent = `評価中... ${done + failed + 1} / ${targets.length}人`;
+        // 相手の評価を上書きしないよう、1件ずつ最新状態を取り直してから更新する
+        const { data: m, error: getError } = await supabase
+          .from("matches")
+          .select("*")
+          .eq("id", target.id)
+          .single();
+        if (getError || !m || !canChat(m) || m.agreement?.host_review) {
+          if (getError) failed += 1;
+          continue;
+        }
+        const prev = m.agreement || {};
+        const myReview = { rating, comment: null, at: new Date().toISOString() };
+        const bothReviewed = Boolean(prev.guest_review);
+        const { error } = await supabase
+          .from("matches")
+          .update({
+            agreement: { ...prev, host_review: myReview },
+            host_completed: true,
+            status: bothReviewed ? "completed" : m.status,
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", m.id);
+        if (error) failed += 1;
+        else done += 1;
+      }
+      // 実績の加算はDBトリガー(007)が行う（双方評価で良い・普通のみ）
+      status.textContent = "";
+      if (failed > 0) alert(`${done}人に評価しました。${failed}人はエラーで評価できませんでした。`);
+      else alert(`${done}人に「${ratingLabel}」で評価しました`);
+      userMap.clear();
+      await loadMatches();
+      await refreshSession();
+      await loadPosts();
     }
 
     async function loadMessages(matchId) {
