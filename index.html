@@ -410,6 +410,14 @@
     </section>
 
     <section id="tab-matches" class="hidden">
+      <div class="panel hidden" id="broadcast-box">
+        <div class="panel-head">
+          <h2 class="panel-title">一斉メッセージ</h2>
+        </div>
+        <p class="muted" style="margin:0 0 4px;">同じ募集で合意済みの参加者全員に、同じメッセージを送れます（親番号の共有などに）。</p>
+        <div id="broadcast-list"></div>
+      </div>
+
       <div class="panel" id="matches-box">
         <div class="panel-head">
           <h2 class="panel-title">自分のマッチ一覧</h2>
@@ -553,6 +561,7 @@
     let activeMatch = null;
     let msgChannel = null;
     let allPosts = [];
+    let allMatches = [];
     let activeCategory = "all";
     const postMap = new Map();
     const userMap = new Map();
@@ -1003,13 +1012,16 @@
         matchesList.textContent = "マッチ取得エラー: " + error.message;
         return;
       }
+      allMatches = matches || [];
       if (!matches || matches.length === 0) {
+        renderBroadcast();
         matchesList.textContent = "まだマッチはありません。募集一覧から参加したいライブを選んでください。";
         return;
       }
 
       const partnerIds = matches.map(m => m.host_id === currentUser.id ? m.guest_id : m.host_id);
       await fetchUsersMap([currentUser.id, ...partnerIds]);
+      renderBroadcast();
 
       matchesList.innerHTML = matches.map(m => {
         const isHost = m.host_id === currentUser.id;
@@ -1389,6 +1401,91 @@
       syncChatGate(data);
       if (!canChat(data)) unsubscribeChat();
       await loadMatches();
+    }
+
+    function broadcastGroups() {
+      const groups = new Map();
+      allMatches
+        .filter(m => currentUser && m.host_id === currentUser.id && canChat(m))
+        .forEach(m => {
+          if (!groups.has(m.post_id)) groups.set(m.post_id, []);
+          groups.get(m.post_id).push(m);
+        });
+      return groups;
+    }
+
+    function renderBroadcast() {
+      const box = document.getElementById("broadcast-box");
+      const list = document.getElementById("broadcast-list");
+      const groups = broadcastGroups();
+      if (!currentUser || groups.size === 0) {
+        box.classList.add("hidden");
+        list.innerHTML = "";
+        return;
+      }
+      // 入力中の文面が再描画で消えないよう退避する
+      const drafts = new Map();
+      list.querySelectorAll("[data-broadcast-input]").forEach(el => drafts.set(el.dataset.broadcastInput, el.value));
+
+      box.classList.remove("hidden");
+      list.innerHTML = [...groups.entries()].map(([postId, ms]) => {
+        const post = postMap.get(postId);
+        const names = ms.map(m => userMap.get(m.guest_id)?.display_name || "参加者").join("、");
+        return `
+          <div class="item" data-broadcast-card="${postId}">
+            <div class="item-top">
+              <strong>${esc(post?.offer_group || "ライブ招待")}</strong>
+              <span class="badge brand">合意済み ${ms.length}人</span>
+            </div>
+            <div class="meta">送信先：${esc(names)}</div>
+            <textarea data-broadcast-input="${postId}" placeholder="例：親番号は〇〇です。集合は17:30に上手扉前でお願いします。">${esc(drafts.get(postId) || "")}</textarea>
+            <div style="margin-top:8px;">
+              <button class="primary" type="button" data-broadcast-send="${postId}" style="width:auto; padding:8px 16px;">${ms.length}人に一斉送信</button>
+            </div>
+            <div class="muted" data-broadcast-status style="margin-top:6px;"></div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-broadcast-send]").forEach(btn => {
+        btn.onclick = () => sendBroadcast(btn.dataset.broadcastSend, btn.closest("[data-broadcast-card]"));
+      });
+    }
+
+    async function sendBroadcast(postId, card) {
+      if (!currentUser || !card) return;
+      const input = card.querySelector("[data-broadcast-input]");
+      const status = card.querySelector("[data-broadcast-status]");
+      const body = input.value.trim();
+      if (!body) return alert("メッセージを入力してください");
+
+      // 送信直前に最新のマッチ状態で送信先を確定する（未合意・キャンセル済みには送らない）
+      const { data: fresh, error: fetchError } = await supabase
+        .from("matches")
+        .select("*")
+        .eq("post_id", postId)
+        .eq("host_id", currentUser.id);
+      if (fetchError) return alert("送信先の取得エラー: " + fetchError.message);
+      const recipients = (fresh || []).filter(m => canChat(m));
+      if (recipients.length === 0) return alert("合意済みの参加者がいないため送信できません");
+
+      if (!confirm(`${recipients.length}人に送信します。よろしいですか？\n\n${body}`)) return;
+
+      const btn = card.querySelector("[data-broadcast-send]");
+      btn.disabled = true;
+      status.textContent = "送信中...";
+      const rows = recipients.map(m => ({ match_id: m.id, sender_id: currentUser.id, body }));
+      const { error } = await supabase.from("messages").insert(rows);
+      btn.disabled = false;
+      if (error) {
+        status.textContent = "";
+        return alert("一斉送信エラー: " + error.message);
+      }
+      input.value = "";
+      status.textContent = `${recipients.length}人に送信しました`;
+      if (activeMatch && recipients.some(m => m.id === activeMatch.id)) {
+        await loadMessages(activeMatch.id);
+      }
     }
 
     async function loadMessages(matchId) {
