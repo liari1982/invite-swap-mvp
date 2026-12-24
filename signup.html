@@ -105,8 +105,8 @@
 <body>
   <header>
     <div class="header-inner">
-      <a class="logo" href="./index.html"><span class="logo-mark" aria-hidden="true">⇄</span><span>枠チェン<small>WAKU-CHEN</small></span></a>
-      <a class="back-link" href="./index.html">← ログインへ</a>
+      <a class="logo" href="./"><span class="logo-mark" aria-hidden="true">⇄</span><span>枠チェン<small>WAKU-CHEN</small></span></a>
+      <a class="back-link" href="./">← ログインへ</a>
     </div>
   </header>
 
@@ -154,7 +154,7 @@
       </div>
 
       <div class="footer-link">
-        <a href="./index.html">募集一覧に戻る（閲覧はログイン不要）</a>
+        <a href="./">募集一覧に戻る（閲覧はログイン不要）</a>
       </div>
     </section>
   </main>
@@ -173,7 +173,7 @@
     const btnSignup = document.getElementById("btn-signup");
     const resendBox = document.getElementById("resend-box");
     const btnResend = document.getElementById("btn-resend");
-    const indexUrl = () => new URL("./index.html", window.location.href).href;
+    const indexUrl = () => new URL("./", window.location.href).href;
     const emailLooksValid = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
     function setMsg(text, kind = "") {
@@ -198,7 +198,7 @@
     }
 
     document.getElementById("btn-go-login").onclick = () => {
-      location.href = "./index.html";
+      location.href = "./";
     };
     document.getElementById("btn-toggle-password").onclick = (e) => {
       const input = document.getElementById("signup-password");
@@ -311,7 +311,7 @@
 
         if (data?.session) {
           setMsg("登録が完了しました。募集一覧へ移動します…", "success");
-          setTimeout(() => { location.href = "./index.html"; }, 900);
+          setTimeout(() => { location.href = "./"; }, 900);
         } else {
           pwEl.value = "";
           setMsg(`確認メールを ${email} に送信しました。メール内のリンクを開くと登録が完了します。届かない場合は迷惑メールフォルダを確認し、それでもなければ下のボタンで再送してください。`, "success");
