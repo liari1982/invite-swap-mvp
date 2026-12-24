@@ -3,46 +3,103 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>招待交換MVP（試作）</title>
+  <title>招待交換MVP（試作・チャット付き）</title>
   <style>
-    body { font-family: sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+    body { font-family: sans-serif; max-width: 780px; margin: 24px auto; padding: 0 16px; }
     .box { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; border-radius: 6px; }
     input, select, button { padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+    button { cursor: pointer; }
     .card { border: 1px solid #ddd; padding: 10px; margin-top: 8px; border-radius: 6px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1 1 160px; }
+    .chat-log { max-height: 280px; overflow-y: auto; border: 1px solid #eee; padding: 8px; margin: 8px 0; background: #fafafa; }
+    .msg { margin-bottom: 8px; padding: 6px 8px; border-radius: 6px; background: #fff; border: 1px solid #e5e5e5; }
+    .msg-meta { font-size: 12px; color: #666; }
+    .agree-box { background: #f5f7ff; border: 1px solid #c9d4ff; padding: 10px; border-radius: 6px; margin-bottom: 10px; }
+    .muted { color: #666; font-size: 13px; }
   </style>
 </head>
 <body>
-  <h1>ワンマン招待交換（試作）</h1>
+  <h1>ワンマン招待交換（試作・チャット付き）</h1>
+  <p class="muted">※チケット転売・決済仲介は行いません。精算や条件はチャット上で当事者同士が合意してください。</p>
 
+  <!-- 1. 認証 -->
   <div class="box" id="auth-box">
     <strong>ログイン / 新規登録</strong>
     <input id="email" type="email" placeholder="メールアドレス" />
     <input id="password" type="password" placeholder="パスワード（6文字以上）" />
-    <button id="btn-signup">新規登録</button>
-    <button id="btn-login">ログイン</button>
-    <button id="btn-logout" style="display:none;">ログアウト</button>
-    <div id="auth-status"></div>
+    <div class="row">
+      <button id="btn-signup" type="button">新規登録</button>
+      <button id="btn-login" type="button">ログイン</button>
+      <button id="btn-logout" type="button" style="display:none;">ログアウト</button>
+    </div>
+    <div id="auth-status" class="muted"></div>
   </div>
 
+  <!-- 2. 募集投稿 -->
   <div class="box" id="post-box" style="display:none;">
     <strong>募集を出す</strong>
     <input id="offer_group" placeholder="出す側（Aグループ）" />
     <input id="want_group" placeholder="求める側（Bグループ or 同日相談）" />
-    <input id="event_date" type="date" />
-    <input id="venue" placeholder="会場" />
+    <div class="row">
+      <input id="event_date" type="date" />
+      <input id="venue" placeholder="会場" />
+    </div>
     <input id="benefit_summary" placeholder="招待特典（例：写メ券）" />
     <select id="ticket_policy">
       <option value="negotiable">チケット代：要相談</option>
       <option value="self_pay">チケット代：自己負担</option>
       <option value="host_pay">チケット代：招待側負担</option>
     </select>
-    <button id="btn-post">投稿する</button>
+    <button id="btn-post" type="button">投稿する</button>
   </div>
 
+  <!-- 3. 自分のマッチ一覧 -->
+  <div class="box" id="matches-box" style="display:none;">
+    <div class="row">
+      <strong>自分のマッチ一覧</strong>
+      <button id="btn-reload-matches" type="button">マッチ更新</button>
+    </div>
+    <div id="matches-list" class="muted">読み込み中...</div>
+  </div>
+
+  <!-- 4. チャット＆合意カード -->
+  <div class="box" id="chat-box" style="display:none;">
+    <strong id="chat-title">チャット</strong>
+    <div class="agree-box">
+      <div><strong>条件合意カード</strong></div>
+      <input id="agree-payment" placeholder="精算方法（例：PayPay / 現地手渡し / 招待側負担）" />
+      <input id="agree-meetup" placeholder="集合場所・時間（例：17:30 上手扉前）" />
+      <input id="agree-cancel" placeholder="キャンセル連絡ルール（例：前日22時まで連絡）" />
+      <label style="display:flex; align-items:center; gap:6px; margin:6px 0;">
+        <input id="agree-newbie" type="checkbox" style="width:auto;" />
+        新規レギュレーションを確認済み
+      </label>
+      <div class="row">
+        <button id="btn-save-agree" type="button">条件を保存</button>
+        <button id="btn-toggle-agree" type="button">自分の「合意」を切替</button>
+      </div>
+      <div id="agree-status" class="muted"></div>
+      <div class="row" style="margin-top:8px;">
+        <button id="btn-complete" type="button">交換完了にする</button>
+      </div>
+      <div id="complete-status" class="muted"></div>
+    </div>
+
+    <div id="chat-log" class="chat-log"></div>
+    <div class="row">
+      <input id="chat-input" placeholder="メッセージを入力（精算・集合などの相談）" />
+      <button id="btn-send" type="button" style="flex:0 0 110px;">送信</button>
+    </div>
+  </div>
+
+  <!-- 5. 募集一覧 -->
   <div class="box">
-    <strong>募集一覧</strong>
-    <button id="btn-reload">更新</button>
-    <div id="posts-list"></div>
+    <div class="row">
+      <strong>募集一覧</strong>
+      <button id="btn-reload-posts" type="button">一覧更新</button>
+    </div>
+    <div id="posts-list" class="muted">読み込み中...</div>
   </div>
 
   <script type="module">
@@ -53,21 +110,42 @@
       "sb_publishable_U7TMds9urpTTvvWbbQCXhA_Q92f9y0t"
     );
 
+    let currentUser = null;
+    let activeMatch = null;
+    let msgChannel = null;
+
     const authStatus = document.getElementById("auth-status");
     const postBox = document.getElementById("post-box");
+    const matchesBox = document.getElementById("matches-box");
+    const chatBox = document.getElementById("chat-box");
     const btnLogout = document.getElementById("btn-logout");
     const postsList = document.getElementById("posts-list");
+    const matchesList = document.getElementById("matches-list");
+    const chatLog = document.getElementById("chat-log");
+
+    function esc(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
 
     async function refreshSession() {
       const { data: { user } } = await supabase.auth.getUser();
+      currentUser = user;
       if (user) {
         authStatus.textContent = "ログイン中: " + user.email;
         postBox.style.display = "block";
-        btnLogout.style.display = "block";
+        matchesBox.style.display = "block";
+        btnLogout.style.display = "inline-block";
+        await loadMatches();
       } else {
-        authStatus.textContent = "未ログイン（閲覧のみ可）";
+        authStatus.textContent = "未ログイン（閲覧のみ可。応募・投稿・チャットにはログインが必要）";
         postBox.style.display = "none";
+        matchesBox.style.display = "none";
+        chatBox.style.display = "none";
         btnLogout.style.display = "none";
+        unsubscribeChat();
       }
     }
 
@@ -76,17 +154,253 @@
         .from("posts")
         .select("*")
         .order("created_at", { ascending: false });
+
       if (error) {
         postsList.textContent = "読み込みエラー: " + error.message;
         return;
       }
-      postsList.innerHTML = (data || []).map(p => `
-        <div class="card">
-          <div><strong>${p.offer_group}</strong> ↔ <strong>${p.want_group}</strong></div>
-          <div>${p.event_date} / ${p.venue}</div>
-          <div>特典: ${p.benefit_summary}（${p.ticket_policy}）</div>
-        </div>
-      `).join("") || "まだ募集はありません";
+      if (!data || data.length === 0) {
+        postsList.textContent = "まだ募集はありません";
+        return;
+      }
+
+      postsList.innerHTML = data.map(p => {
+        const isOwner = currentUser && currentUser.id === p.author_id;
+        const btnHtml = !currentUser
+          ? `<span class="muted">応募するにはログイン</span>`
+          : isOwner
+            ? `<span class="muted">自分の募集</span>`
+            : `<button type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}">この募集に応募する</button>`;
+        return `
+          <div class="card">
+            <div><strong>${esc(p.offer_group)}</strong> ↔ <strong>${esc(p.want_group)}</strong></div>
+            <div>${esc(p.event_date)} / ${esc(p.venue)}</div>
+            <div>特典: ${esc(p.benefit_summary)}（${esc(p.ticket_policy)}）</div>
+            <div style="margin-top:6px;">${btnHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      postsList.querySelectorAll("[data-apply-post]").forEach(btn => {
+        btn.onclick = () => applyToPost(btn.dataset.applyPost, btn.dataset.hostId);
+      });
+    }
+
+    async function applyToPost(postId, hostId) {
+      if (!currentUser) return alert("ログインしてください");
+      if (currentUser.id === hostId) return alert("自分の募集には応募できません");
+
+      // 既存マッチがあれば開く
+      const { data: existing } = await supabase
+        .from("matches")
+        .select("*")
+        .eq("post_id", postId)
+        .eq("guest_id", currentUser.id)
+        .maybeSingle();
+
+      if (existing) {
+        await openMatch(existing.id);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("matches")
+        .insert({
+          post_id: postId,
+          host_id: hostId,
+          guest_id: currentUser.id,
+          status: "negotiating"
+        })
+        .select()
+        .single();
+
+      if (error) return alert("応募エラー: " + error.message);
+      await loadMatches();
+      await openMatch(data.id);
+    }
+
+    async function loadMatches() {
+      if (!currentUser) return;
+      const { data, error } = await supabase
+        .from("matches")
+        .select("*")
+        .or(`host_id.eq.${currentUser.id},guest_id.eq.${currentUser.id}`)
+        .order("updated_at", { ascending: false });
+
+      if (error) {
+        matchesList.textContent = "マッチ取得エラー: " + error.message;
+        return;
+      }
+      if (!data || data.length === 0) {
+        matchesList.textContent = "まだマッチはありません";
+        return;
+      }
+
+      matchesList.innerHTML = data.map(m => {
+        const role = m.host_id === currentUser.id ? "募集主" : "応募者";
+        return `
+          <div class="card">
+            <div><strong>${role}</strong> / 状態: <strong>${esc(m.status)}</strong></div>
+            <div class="muted">Match ID: ${esc(m.id.slice(0, 8))}...</div>
+            <button type="button" data-open-match="${m.id}">チャットを開く</button>
+          </div>
+        `;
+      }).join("");
+
+      matchesList.querySelectorAll("[data-open-match]").forEach(btn => {
+        btn.onclick = () => openMatch(btn.dataset.openMatch);
+      });
+    }
+
+    function unsubscribeChat() {
+      if (msgChannel) {
+        supabase.removeChannel(msgChannel);
+        msgChannel = null;
+      }
+    }
+
+    async function openMatch(matchId) {
+      const { data: match, error } = await supabase
+        .from("matches")
+        .select("*")
+        .eq("id", matchId)
+        .single();
+
+      if (error || !match) return alert("チャットを開けませんでした");
+      activeMatch = match;
+      chatBox.style.display = "block";
+      document.getElementById("chat-title").textContent = `チャット（${match.id.slice(0, 8)}... / ${match.status}）`;
+
+      renderAgreementUI(match);
+      await loadMessages(match.id);
+      subscribeMessages(match.id);
+      chatBox.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function renderAgreementUI(match) {
+      const ag = match.agreement || {};
+      document.getElementById("agree-payment").value = ag.payment_method || "";
+      document.getElementById("agree-meetup").value = ag.meetup_place_time || "";
+      document.getElementById("agree-cancel").value = ag.cancel_policy || "";
+      document.getElementById("agree-newbie").checked = Boolean(ag.newbie_rule_checked);
+
+      document.getElementById("agree-status").textContent =
+        `合意状況 → 募集主: ${ag.host_agreed ? "OK" : "未"} / 応募者: ${ag.guest_agreed ? "OK" : "未"}`;
+
+      document.getElementById("complete-status").textContent =
+        `完了申告 → 募集主: ${match.host_completed ? "済" : "未"} / 応募者: ${match.guest_completed ? "済" : "未"}`;
+    }
+
+    async function saveAgreement(toggleMyAgreement = false) {
+      if (!activeMatch || !currentUser) return;
+      const isHost = activeMatch.host_id === currentUser.id;
+      const prev = activeMatch.agreement || {};
+
+      const nextAgreement = {
+        payment_method: document.getElementById("agree-payment").value || null,
+        meetup_place_time: document.getElementById("agree-meetup").value || null,
+        cancel_policy: document.getElementById("agree-cancel").value || null,
+        newbie_rule_checked: document.getElementById("agree-newbie").checked,
+        host_agreed: isHost && toggleMyAgreement ? !prev.host_agreed : Boolean(prev.host_agreed),
+        guest_agreed: !isHost && toggleMyAgreement ? !prev.guest_agreed : Boolean(prev.guest_agreed),
+      };
+
+      const nextStatus =
+        activeMatch.status === "completed"
+          ? "completed"
+          : (nextAgreement.host_agreed && nextAgreement.guest_agreed ? "agreed" : "negotiating");
+
+      const { data, error } = await supabase
+        .from("matches")
+        .update({
+          agreement: nextAgreement,
+          status: nextStatus,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", activeMatch.id)
+        .select()
+        .single();
+
+      if (error) return alert("合意カード更新エラー: " + error.message);
+      activeMatch = data;
+      renderAgreementUI(data);
+      await loadMatches();
+    }
+
+    async function markCompleted() {
+      if (!activeMatch || !currentUser) return;
+      const isHost = activeMatch.host_id === currentUser.id;
+      const hostCompleted = isHost ? true : activeMatch.host_completed;
+      const guestCompleted = !isHost ? true : activeMatch.guest_completed;
+      const nextStatus = (hostCompleted && guestCompleted) ? "completed" : activeMatch.status;
+
+      const { data, error } = await supabase
+        .from("matches")
+        .update({
+          host_completed: hostCompleted,
+          guest_completed: guestCompleted,
+          status: nextStatus,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", activeMatch.id)
+        .select()
+        .single();
+
+      if (error) return alert("完了更新エラー: " + error.message);
+      activeMatch = data;
+      renderAgreementUI(data);
+      await loadMatches();
+    }
+
+    async function loadMessages(matchId) {
+      const { data, error } = await supabase
+        .from("messages")
+        .select("*")
+        .eq("match_id", matchId)
+        .order("created_at", { ascending: true });
+
+      if (error) {
+        chatLog.textContent = "読み込みエラー: " + error.message;
+        return;
+      }
+      chatLog.innerHTML = (data || []).map(m => {
+        const mine = currentUser && m.sender_id === currentUser.id;
+        return `
+          <div class="msg">
+            <div class="msg-meta">${mine ? "自分" : "相手"} / ${esc(new Date(m.created_at).toLocaleTimeString("ja-JP"))}</div>
+            <div>${esc(m.body)}</div>
+          </div>
+        `;
+      }).join("") || `<div class="muted">まだメッセージはありません</div>`;
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function subscribeMessages(matchId) {
+      unsubscribeChat();
+      msgChannel = supabase
+        .channel("room-" + matchId)
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "messages", filter: `match_id=eq.${matchId}` },
+          () => loadMessages(matchId)
+        )
+        .subscribe();
+    }
+
+    async function sendMessage() {
+      if (!activeMatch || !currentUser) return;
+      const input = document.getElementById("chat-input");
+      const body = input.value.trim();
+      if (!body) return;
+
+      const { error } = await supabase.from("messages").insert({
+        match_id: activeMatch.id,
+        sender_id: currentUser.id,
+        body
+      });
+      if (error) return alert("送信エラー: " + error.message);
+      input.value = "";
+      await loadMessages(activeMatch.id);
     }
 
     document.getElementById("btn-signup").onclick = async () => {
@@ -94,7 +408,7 @@
       const password = document.getElementById("password").value;
       const { error } = await supabase.auth.signUp({ email, password });
       authStatus.textContent = error ? error.message : "登録完了（メール確認が必要な場合があります）";
-      refreshSession();
+      await refreshSession();
     };
 
     document.getElementById("btn-login").onclick = async () => {
@@ -102,19 +416,20 @@
       const password = document.getElementById("password").value;
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       authStatus.textContent = error ? error.message : "ログインしました";
-      refreshSession();
+      await refreshSession();
+      await loadPosts();
     };
 
     btnLogout.onclick = async () => {
       await supabase.auth.signOut();
-      refreshSession();
+      await refreshSession();
+      await loadPosts();
     };
 
     document.getElementById("btn-post").onclick = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return alert("ログインしてください");
+      if (!currentUser) return alert("ログインしてください");
       const payload = {
-        author_id: user.id,
+        author_id: currentUser.id,
         offer_group: document.getElementById("offer_group").value,
         want_group: document.getElementById("want_group").value,
         event_date: document.getElementById("event_date").value,
@@ -124,10 +439,18 @@
       };
       const { error } = await supabase.from("posts").insert(payload);
       if (error) return alert("投稿エラー: " + error.message);
-      loadPosts();
+      await loadPosts();
     };
 
-    document.getElementById("btn-reload").onclick = loadPosts;
+    document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
+    document.getElementById("btn-toggle-agree").onclick = () => saveAgreement(true);
+    document.getElementById("btn-complete").onclick = markCompleted;
+    document.getElementById("btn-send").onclick = sendMessage;
+    document.getElementById("chat-input").onkeydown = (e) => {
+      if (e.key === "Enter") sendMessage();
+    };
+    document.getElementById("btn-reload-posts").onclick = loadPosts;
+    document.getElementById("btn-reload-matches").onclick = loadMatches;
 
     await refreshSession();
     await loadPosts();
