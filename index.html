@@ -261,6 +261,12 @@
     .match-section .row{margin-top:10px}
     .match-section input{margin-top:10px}
     .match-section .cancel-reason{margin-top:0;margin-bottom:10px}
+    /* 評価実績（良い/普通/悪い の内訳） */
+    .rating-summary{font-size:11.5px;color:var(--muted);font-weight:700}
+    .rating-summary .r-good{color:var(--ok)}
+    .rating-summary .r-bad{color:var(--red)}
+    .acc-rating{font-size:13px;margin:0 0 14px}
+    .acc-rating:empty{display:none}
   </style>
 </head>
 <body>
@@ -482,6 +488,7 @@
           <h2 class="panel-title">アカウント</h2>
           <span class="badge brand" id="acc-count-badge">交換実績 0</span>
         </div>
+        <div class="acc-rating" id="acc-rating-summary"></div>
         <div class="kv">
           <div class="kv-label">メール</div>
           <div class="kv-val" id="acc-email">-</div>
@@ -549,6 +556,7 @@
     let activeCategory = "all";
     const postMap = new Map();
     const userMap = new Map();
+    const ratingMap = new Map();
 
     const authBox = document.getElementById("auth-box");
     const authBadge = document.getElementById("auth-badge");
@@ -635,12 +643,39 @@
         .select("id, display_name, x_handle, completed_count")
         .in("id", uniqueIds);
       (data || []).forEach(u => userMap.set(u.id, u));
+      await fetchRatingsMap(uniqueIds);
+    }
+
+    // 評価実績の内訳（良い/普通/悪い）。集計RPC(008)経由で取得する。
+    // SQL未実行などで取得できない場合は表示しないだけで、他は壊れない。
+    async function fetchRatingsMap(ids) {
+      const { data, error } = await supabase
+        .rpc("get_user_rating_summaries", { user_ids: ids });
+      if (error || !data) return;
+      data.forEach(r => ratingMap.set(r.user_id, r));
+    }
+
+    // 例: 評価 良い 3・普通 1・悪い 0（評価0件や未取得なら空文字）
+    function ratingSummaryText(userId) {
+      const r = ratingMap.get(userId);
+      if (!r || !(r.total_count > 0)) return "";
+      return `評価 良い ${r.good_count}・普通 ${r.ok_count}・悪い ${r.bad_count}`;
+    }
+
+    function ratingSummaryHtml(userId) {
+      const r = ratingMap.get(userId);
+      if (!r || !(r.total_count > 0)) return "";
+      return `<span class="rating-summary">評価 <span class="r-good">良い ${r.good_count}</span>・普通 ${r.ok_count}・<span class="r-bad">悪い ${r.bad_count}</span></span>`;
     }
 
     function renderAccountUI(user, me) {
       document.getElementById("acc-email").textContent = user?.email || "-";
       document.getElementById("acc-uid").textContent = user?.id || "-";
       document.getElementById("acc-count-badge").textContent = `交換実績 ${me?.completed_count ?? 0}`;
+      const myRating = user ? ratingMap.get(user.id) : null;
+      document.getElementById("acc-rating-summary").innerHTML = myRating
+        ? `これまでの評価　<span class="rating-summary"><span class="r-good">良い ${myRating.good_count}</span>・普通 ${myRating.ok_count}・<span class="r-bad">悪い ${myRating.bad_count}</span></span>`
+        : "";
       document.getElementById("acc-display-name").value = me?.display_name || "";
       document.getElementById("acc-x-handle").value = me?.x_handle || "";
     }
@@ -860,6 +895,7 @@
                 <div class="item-top">
                   <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
                   ${count > 0 ? `<span class="badge brand">実績 ${count}</span>` : ""}
+                  ${ratingSummaryHtml(p.author_id)}
                 </div>
               </div>
             </div>
@@ -991,7 +1027,7 @@
               <strong>${esc(post?.offer_group || "ライブ招待")}（${esc(partner?.display_name || "相手")}${handleText}）</strong>
               <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
             </div>
-            <div class="meta">${role} / 相手の実績 ${partner?.completed_count ?? 0}${reqText}</div>
+            <div class="meta">${role} / 相手の実績 ${partner?.completed_count ?? 0}${ratingSummaryText(isHost ? m.guest_id : m.host_id) ? `（${ratingSummaryText(isHost ? m.guest_id : m.host_id)}）` : ""}${reqText}</div>
             <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
               ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
             </button>
@@ -1048,7 +1084,7 @@
       const partner = userMap.get(partnerId);
 
       document.getElementById("chat-title").textContent =
-        `合意画面＆メッセージ：${partner?.display_name || "相手"}（実績 ${partner?.completed_count ?? 0}）`;
+        `合意画面＆メッセージ：${partner?.display_name || "相手"}（実績 ${partner?.completed_count ?? 0}${ratingSummaryText(partnerId) ? `・${ratingSummaryText(partnerId)}` : ""}）`;
       setStatusBadge(document.getElementById("chat-status-badge"), match.status);
 
       renderTargetPostSummary(match);
