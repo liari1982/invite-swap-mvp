@@ -1612,14 +1612,13 @@
       box.classList.remove("hidden");
       list.innerHTML = [...groups.entries()].map(([postId, ms]) => {
         const post = postMap.get(postId);
-        const names = ms.map(m => userMap.get(m.guest_id)?.display_name || "参加者").join("、");
         return `
           <div class="item" data-broadcast-card="${postId}">
             <div class="item-top">
               <strong>${esc(post?.offer_group || "ライブ招待")}</strong>
               <span class="badge brand">合意済み ${ms.length}人</span>
             </div>
-            <div class="meta">送信先：${esc(names)}</div>
+            <div class="meta">送信先 ${ms.length}人</div>
             <textarea data-broadcast-input="${postId}" placeholder="例：親番号は〇〇です。集合は17:30に上手扉前でお願いします。">${esc(drafts.get(postId) || "")}</textarea>
             <label class="attach-label">画像を添付<input type="file" accept="image/*" class="hidden" data-broadcast-image="${postId}" /></label>
             <div data-broadcast-preview></div>
