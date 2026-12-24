@@ -274,6 +274,12 @@
     .item-actions{justify-content:flex-end;padding-top:7px}
     .item-actions button{border-radius:3px}
     .item.shared-highlight{background:#fdf3f2;box-shadow:inset 3px 0 0 var(--red);padding-left:10px;padding-right:10px}
+    .shared-invite-note{font-size:12.5px;font-weight:800;color:var(--red-deep);margin-bottom:8px;line-height:1.6}
+    .shared-invite-note small{display:block;font-weight:400;color:var(--muted)}
+    .exchange-box{margin-top:8px;padding:10px;border:1px solid var(--line);background:#fdfaf8}
+    .exchange-box label{margin:0 0 6px}
+    .exchange-box .row{margin-top:8px}
+    .tag.exchange-relation{background:#fdf3f2;color:#8c2f36;font-weight:800}
     .share-btn{width:auto;padding:5px 10px;font-size:12px;font-weight:800;background:#fff;color:var(--ink);border:1px solid #d8cfcb;cursor:pointer}
     .share-btn.x-share{background:#000;color:#fff;border-color:#000}
     .posted-card{order:-2;border:1px solid var(--line);border-left:4px solid var(--red);background:#fdfaf8;padding:14px 12px;margin:0 -12px 14px}
@@ -402,7 +408,7 @@
       </div>
     </section>
 <div class="notice">
-      チケット転売・決済仲介は行いません。参加したいライブを選んだあと、双方の合意が完了するとメッセージができるようになります。実績は、当日の評価で良い・普通を受けると加算されます。
+      チケット転売・決済仲介は行いません。自分の招待枠と交換する「交換申請」と、いつも助けられている人への「招待を受ける」の2つの形があります。双方の合意が完了するとメッセージができるようになります。実績は、当日の評価で良い・普通を受けると加算されます。
     </div>
 
     <section class="panel" id="auth-box">
@@ -1220,7 +1226,7 @@
         `${dateText}${formatStartTime(p.start_time) ? ` ${formatStartTime(p.start_time)}開演` : ""} ${p.venue || "会場未定"}`,
       ];
       if (details.length) lines.push(details.join("／"));
-      lines.push("気になる方はこちらからどうぞ", "#枠チェン");
+      lines.push("交換申請・招待を受けるはこちらからどうぞ", "#枠チェン");
       return lines.join("\n");
     }
 
@@ -1262,6 +1268,33 @@
       document.getElementById("posted-card").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
+    function postDateText(p) {
+      const dObj = p?.event_date ? new Date(p.event_date + "T00:00:00") : null;
+      return dObj ? `${dObj.getMonth() + 1}/${dObj.getDate()}` : "日程未定";
+    }
+
+    function myOpenPosts() {
+      if (!currentUser) return [];
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      return sortByNearestDate(allPosts.filter(p =>
+        p.author_id === currentUser.id &&
+        (!p.event_date || new Date(p.event_date + "T00:00:00") >= today)
+      ));
+    }
+
+    // 自分の募集（いちばん日程が近いもの）と比べた前後
+    function exchangeRelationText(p, mine) {
+      if (!p.event_date || !mine.length) return "";
+      const target = new Date(p.event_date + "T00:00:00").getTime();
+      const nearest = mine
+        .filter(m => m.event_date)
+        .sort((a, b) => Math.abs(new Date(a.event_date + "T00:00:00") - target) - Math.abs(new Date(b.event_date + "T00:00:00") - target))[0];
+      if (!nearest) return "";
+      const diff = Math.round((target - new Date(nearest.event_date + "T00:00:00")) / 86400000);
+      const rel = diff === 0 ? "同じ日" : diff < 0 ? `${-diff}日前` : `${diff}日後`;
+      return `あなたの募集（${postDateText(nearest)}）の${rel}`;
+    }
+
     function renderPosts() {
       const q = (searchInput.value || "").trim().toLowerCase();
       const sorted = sortByNearestDate(allPosts);
@@ -1298,11 +1331,27 @@
         const handleText = author?.x_handle ? ` @${esc(author.x_handle)}` : "";
         const isOwner = currentUser && currentUser.id === p.author_id;
 
+        const mine = myOpenPosts();
+        const relationText = !isOwner ? exchangeRelationText(p, mine) : "";
         const applyHtml = !currentUser
-          ? `<span class="muted">参加するにはログイン</span>`
+          ? `<span class="muted">交換申請・招待を受けるにはログイン</span>`
           : isOwner
             ? `<span class="badge">自分の募集</span>`
-            : `<button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:6px 12px; font-size:12.5px;">このライブに参加する</button>`;
+            : `<button class="secondary" type="button" data-exchange-toggle="${p.id}" style="width:auto; padding:6px 12px; font-size:12.5px;">交換申請</button><button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:6px 12px; font-size:12.5px;">招待を受ける</button>`;
+        const exchangeBoxHtml = (currentUser && !isOwner)
+          ? `<div class="exchange-box hidden" data-exchange-box="${p.id}">
+              ${mine.length
+                ? `<label>交換に提示する自分の募集</label>
+                   <select data-exchange-select="${p.id}">${mine.map(m => `<option value="${m.id}">${esc(postDateText(m))} ${esc(m.offer_group)}（${esc(m.venue || "会場未定")}）</option>`).join("")}</select>
+                   <div class="meta">相手が合意すると、両方の募集でマッチが成立します。</div>
+                   <div class="row"><button class="primary" type="button" data-exchange-apply="${p.id}" data-host-id="${p.author_id}">この募集と交換申請する</button><button class="secondary" type="button" data-exchange-cancel="${p.id}">閉じる</button></div>`
+                : `<div class="meta">交換申請には、自分の招待枠が必要です。先に自分の招待枠を出してください。</div>
+                   <div class="row"><button class="primary" type="button" data-goto-post>自分の招待枠を出す</button><button class="secondary" type="button" data-exchange-cancel="${p.id}">閉じる</button></div>`}
+            </div>`
+          : "";
+        const sharedNoteHtml = (sharedPostId && p.id === sharedPostId)
+          ? `<div class="shared-invite-note">${esc(author?.display_name || "ユーザー")}さんからの招待です<small>自分の招待枠と交換するなら「交換申請」、恩返しで参加するなら「招待を受ける」を選んでください。</small></div>`
+          : "";
 
         const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
         const imageHtml = p.image_url ? `<img class="post-img" src="${esc(p.image_url)}" alt="添付画像" />` : "";
@@ -1353,6 +1402,7 @@
         const yr = dObj ? `${dObj.getFullYear()}` : "";
         return `
           <div class="item${sharedPostId && p.id === sharedPostId ? " shared-highlight" : ""}" data-post-card="${p.id}">
+            ${sharedNoteHtml}
             <div class="item-main">
               <div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span>${formatStartTime(p.start_time) ? `<span class="start-time">${esc(formatStartTime(p.start_time))}開演</span>` : ""}</div>
               <div class="item-body">
@@ -1362,6 +1412,7 @@
                   <span class="tag policy">${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</span>
                   <span class="tag">特典: ${esc(p.benefit_summary || "-")}</span>
                   ${p.capacity ? `<span class="tag">定員 ${esc(p.capacity)}人</span>` : ""}
+                  ${relationText ? `<span class="tag exchange-relation">${esc(relationText)}</span>` : ""}
                 </div>
                 ${memoHtml}
                 <div class="item-top">
@@ -1373,6 +1424,7 @@
             </div>
             ${imageHtml}
             <div class="item-actions">${applyHtml}${ownerActions}${shareActions}</div>
+            ${exchangeBoxHtml}
             ${editBoxHtml}
           </div>
         `;
@@ -1380,6 +1432,22 @@
 
       postsList.querySelectorAll("[data-apply-post]").forEach(btn => {
         btn.onclick = () => applyToPost(btn.dataset.applyPost, btn.dataset.hostId);
+      });
+      postsList.querySelectorAll("[data-exchange-toggle]").forEach(btn => {
+        btn.onclick = () => btn.closest("[data-post-card]").querySelector("[data-exchange-box]")?.classList.toggle("hidden");
+      });
+      postsList.querySelectorAll("[data-exchange-cancel]").forEach(btn => {
+        btn.onclick = () => btn.closest("[data-post-card]").querySelector("[data-exchange-box]")?.classList.add("hidden");
+      });
+      postsList.querySelectorAll("[data-exchange-apply]").forEach(btn => {
+        btn.onclick = () => {
+          const sel = btn.closest("[data-post-card]").querySelector("[data-exchange-select]");
+          if (!sel?.value) return alert("交換に提示する自分の募集を選んでください");
+          applyToPost(btn.dataset.exchangeApply, btn.dataset.hostId, sel.value);
+        };
+      });
+      postsList.querySelectorAll("[data-goto-post]").forEach(btn => {
+        btn.onclick = () => switchTab("post");
       });
       postsList.querySelectorAll("[data-delete-post]").forEach(btn => {
         btn.onclick = () => deletePost(btn.dataset.deletePost);
@@ -1426,9 +1494,13 @@
       renderPosts();
     }
 
-    async function applyToPost(postId, hostId) {
+    async function applyToPost(postId, hostId, exchangePostId = null) {
       if (!currentUser) return alert("ログインしてください");
-      if (currentUser.id === hostId) return alert("自分の募集には参加できません");
+      if (currentUser.id === hostId) return alert("自分の募集には申請できません");
+      const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
+      if (exchangePostId && (!exchangePost || exchangePost.author_id !== currentUser.id)) {
+        return alert("交換に提示する自分の募集を選んでください");
+      }
 
       const { data: existing } = await supabase
         .from("matches")
@@ -1438,6 +1510,9 @@
         .maybeSingle();
 
       if (existing) {
+        if (exchangePostId && !existing.agreement?.exchange_post_id && !existing.exchange_post_id) {
+          alert("すでにこの募集へ申請済みです。交換希望は合意画面の交換条件欄に書いてください。");
+        }
         switchTab("matches");
         await openMatch(existing.id);
         return;
@@ -1445,7 +1520,11 @@
 
       const targetPost = postMap.get(postId);
       const initialAgreement = {
-        exchange_request: targetPost?.memo ? `募集メモ：${targetPost.memo}` : null,
+        apply_type: exchangePost ? "exchange" : "invite",
+        exchange_post_id: exchangePost ? exchangePost.id : null,
+        exchange_request: exchangePost
+          ? `交換希望：${postDateText(exchangePost)} ${exchangePost.offer_group}に招待で来てください！`
+          : (targetPost?.memo ? `募集メモ：${targetPost.memo}` : null),
         host_saved: false,
         guest_saved: false,
         host_agreed: false,
@@ -1458,19 +1537,25 @@
         counted_for_completion: false
       };
 
-      const { data, error } = await supabase
+      const insertRow = {
+        post_id: postId,
+        host_id: hostId,
+        guest_id: currentUser.id,
+        status: "negotiating",
+        agreement: initialAgreement
+      };
+      let { data, error } = await supabase
         .from("matches")
-        .insert({
-          post_id: postId,
-          host_id: hostId,
-          guest_id: currentUser.id,
-          status: "negotiating",
-          agreement: initialAgreement
-        })
+        .insert(exchangePost ? { ...insertRow, exchange_post_id: exchangePost.id } : insertRow)
         .select()
         .single();
+      // SQL(013)未実行時はカラムが無いので、agreement内の記録だけで申請を通す
+      // （交換希望の表示は出るが、合意時の逆向きマッチ自動成立はSQL実行後から）
+      if (error && exchangePost && /exchange_post_id|schema cache/i.test(error.message || "")) {
+        ({ data, error } = await supabase.from("matches").insert(insertRow).select().single());
+      }
 
-      if (error) return alert("参加手続きエラー: " + error.message);
+      if (error) return alert("申請手続きエラー: " + error.message);
       await loadMatches();
       switchTab("matches");
       await openMatch(data.id);
@@ -1493,7 +1578,7 @@
         await refreshBadges();
         renderBroadcast();
         renderBulkReview();
-        matchesList.textContent = "まだマッチはありません。募集一覧から参加したいライブを選んでください。";
+        matchesList.textContent = "まだマッチはありません。募集一覧から「交換申請」か「招待を受ける」を選んでください。";
         return;
       }
 
@@ -1512,6 +1597,8 @@
         const st = m.status || "negotiating";
         const isOpen = activeMatch && activeMatch.id === m.id;
         const reqText = m.agreement?.exchange_request ? ` / 条件：${esc(m.agreement.exchange_request)}` : "";
+        const isExchange = m.agreement?.apply_type === "exchange" || Boolean(m.exchange_post_id || m.agreement?.exchange_post_id);
+        const applyTypeBadge = isExchange ? `<span class="item-badge">交換申請</span> ` : "";
 
         return `
           <div class="item">
@@ -1519,7 +1606,7 @@
               <strong>${esc(post?.offer_group || "ライブ招待")}（${esc(partner?.display_name || "相手")}${handleText}）</strong>
               <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
             </div>
-            <div class="meta">${newApplicationIds.has(m.id) ? `<span class="item-badge">新しい申込</span> ` : ""}${unreadByMatch.get(m.id) ? `<span class="item-badge">未読 ${unreadByMatch.get(m.id) > 99 ? "99+" : unreadByMatch.get(m.id)}</span> ` : ""}${role} / 相手の実績 ${partner?.completed_count ?? 0}${ratingSummaryText(isHost ? m.guest_id : m.host_id) ? `（${ratingSummaryText(isHost ? m.guest_id : m.host_id)}）` : ""}${reqText}</div>
+            <div class="meta">${applyTypeBadge}${newApplicationIds.has(m.id) ? `<span class="item-badge">新しい申込</span> ` : ""}${unreadByMatch.get(m.id) ? `<span class="item-badge">未読 ${unreadByMatch.get(m.id) > 99 ? "99+" : unreadByMatch.get(m.id)}</span> ` : ""}${role} / 相手の実績 ${partner?.completed_count ?? 0}${ratingSummaryText(isHost ? m.guest_id : m.host_id) ? `（${ratingSummaryText(isHost ? m.guest_id : m.host_id)}）` : ""}${reqText}</div>
             <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
               ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
             </button>
@@ -1578,10 +1665,13 @@
         el.textContent = "対象ライブ情報：募集一覧から取得中";
         return;
       }
+      const exchangePostId = match.exchange_post_id || match.agreement?.exchange_post_id;
+      const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
       el.innerHTML = `
         <strong>${esc(post.offer_group)}</strong><br />
         ${esc(post.event_date || "日程未定")}${formatStartTime(post.start_time) ? ` ${esc(formatStartTime(post.start_time))}開演` : ""} / ${esc(post.venue || "会場未定")} / ${esc(policyLabel[post.ticket_policy] || post.ticket_policy)}${post.capacity ? ` / 定員 ${esc(post.capacity)}人` : ""}
         ${post.memo ? `<br />募集メモ：${esc(post.memo)}` : ""}
+        ${exchangePost ? `<br />交換希望：${esc(postDateText(exchangePost))} ${esc(exchangePost.offer_group)}（${esc(exchangePost.venue || "会場未定")}）と交換。双方が合意すると両方の募集でマッチが成立します。` : ""}
       `;
     }
 
