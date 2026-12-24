@@ -444,7 +444,6 @@
     <div class="header-inner">
       <a class="logo" href="#top"><span class="logo-mark" aria-hidden="true">⇄</span><span>枠チェン<small>WAKU-CHEN</small></span></a>
       <div class="status-group">
-        <span class="badge brand" id="my-count-badge">実績 0</span>
         <span class="badge" id="auth-badge">未ログイン</span>
         <button class="header-btn" id="btn-header-account" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -783,7 +782,6 @@
 
     const authBox = document.getElementById("auth-box");
     const authBadge = document.getElementById("auth-badge");
-    const myCountBadge = document.getElementById("my-count-badge");
     const authStatus = document.getElementById("auth-status");
     const btnLogout = document.getElementById("btn-logout");
     const postsList = document.getElementById("posts-list");
@@ -1052,14 +1050,12 @@
         await fetchUsersMap([user.id]);
         const me = userMap.get(user.id);
         authBadge.textContent = publicName(me, "ログイン中");
-        myCountBadge.textContent = `実績 ${me?.completed_count ?? 0}`;
         renderAccountUI(user, me);
         await loadMatches();
         subscribeBadges();
       } else {
         authBox.classList.remove("hidden");
         authBadge.textContent = "未ログイン";
-        myCountBadge.textContent = "実績 0";
         chatBox.classList.add("hidden");
         document.getElementById("agree-cards").innerHTML = "";
         matchesList.textContent = "ログインすると表示されます";
