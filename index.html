@@ -874,6 +874,17 @@
       }
     }
 
+    // 送信直前に認証ユーザーを取り直す。
+    // アカウント切替やセッション更新後に currentUser が古いままだと、
+    // アップロード先フォルダ（ユーザーID）と auth.uid() が食い違い、
+    // StorageのRLSで "new row violates row-level security policy" になる。
+    async function ensureFreshUser() {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user) throw new Error("ログイン状態が切れています。ページを開き直してログインし直してください");
+      currentUser = user;
+      return user;
+    }
+
     // 画像はアップロード前にブラウザ側で圧縮する。
     // iPhone写真はHEIC形式や10MB超が多く、そのままではバケットの制限
     // （JPEG/PNG/WebP/GIF・10MB）に弾かれるため、canvasでJPEG化＋縮小する。
@@ -951,16 +962,19 @@
         return "画像が大きすぎて送れませんでした。スクリーンショットを撮って送ってください";
       if (/mime type|invalid.*type|not supported/i.test(msg))
         return "この形式の画像は送れません。スクリーンショットを撮って送ってください";
+      if (/row-level security/i.test(msg))
+        return "ログイン状態が古くなっているため画像を送れませんでした。ページを開き直してもう一度お試しください";
       if (/failed to fetch|network/i.test(msg))
         return "通信に失敗しました。電波の良い場所でもう一度お試しください";
       return "画像アップロードエラー: " + msg;
     }
 
     async function uploadPostImage(file) {
-      if (!file || !currentUser) return null;
+      if (!file) return null;
+      const user = await ensureFreshUser();
       const compressed = await compressImage(file, 1600);
       const ext = (compressed.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-      const path = `${currentUser.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+      const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
 
       const { error } = await supabase.storage
         .from("post-images")
@@ -979,8 +993,9 @@
     const MESSAGE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
     async function uploadMessageImage(file) {
+      const user = await ensureFreshUser();
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-      const path = `${currentUser.id}/${crypto.randomUUID()}.${ext}`;
+      const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage
         .from("message-images")
         .upload(path, file, { upsert: false, contentType: file.type });
@@ -1892,7 +1907,8 @@
     }
 
     async function sendBroadcast(postId, card) {
-      if (!currentUser || !card) return;
+      if (!card) return;
+      try { await ensureFreshUser(); } catch (e) { return alert(e.message); }
       const input = card.querySelector("[data-broadcast-input]");
       const status = card.querySelector("[data-broadcast-status]");
       const body = input.value.trim();
@@ -1990,7 +2006,8 @@
     }
 
     async function sendMessage() {
-      if (!activeMatch || !currentUser) return;
+      if (!activeMatch) return;
+      try { await ensureFreshUser(); } catch (e) { return alert(e.message); }
       if (!canChat(activeMatch)) return alert("双方が合意するとメッセージを送れるようになります");
       const input = document.getElementById("chat-input");
       const body = input.value.trim();
@@ -2083,9 +2100,15 @@
       }
     })();
 
-    supabase.auth.onAuthStateChange((event) => {
+    supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
         document.getElementById("recovery-box").classList.remove("hidden");
+      }
+      const sessionUserId = session?.user?.id || null;
+      if ((event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED")
+          && sessionUserId !== (currentUser?.id || null)) {
+        // アカウント切替時に古いユーザーのまま送信してRLSで弾かれないよう取り直す
+        setTimeout(() => { refreshSession().catch(() => {}); }, 0);
       }
     });
 
