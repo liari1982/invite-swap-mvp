@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="data:," />
   <title>枠チェン｜ワンマン招待交換</title>
+  <meta name="description" content="地下アイドルのワンマン招待枠を交換できるマッチングサイト。行きたいワンマンの招待枠を探したり、自分の招待枠を出したりできます。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="枠チェン" />
+  <meta property="og:title" content="枠チェン｜ワンマン招待交換" />
+  <meta property="og:description" content="地下アイドルのワンマン招待枠を交換できるマッチングサイト。" />
+  <meta property="og:url" content="https://wakuchen.com/" />
+  <meta name="twitter:card" content="summary" />
   <style>
     :root{
       --bg:#faf7f4; --surface:#ffffff; --ink:#33302e; --muted:#7d7570; --line:#ece3e0;
@@ -250,6 +257,16 @@
     .item-top .badge{padding:1px 6px;font-size:11px}
     .item-actions{justify-content:flex-end;padding-top:7px}
     .item-actions button{border-radius:3px}
+    .item.shared-highlight{background:#fdf3f2;box-shadow:inset 3px 0 0 var(--red);padding-left:10px;padding-right:10px}
+    .share-btn{width:auto;padding:5px 10px;font-size:12px;font-weight:800;background:#fff;color:var(--ink);border:1px solid #d8cfcb;cursor:pointer}
+    .share-btn.x-share{background:#000;color:#fff;border-color:#000}
+    .posted-card{order:-2;border:1px solid var(--line);border-left:4px solid var(--red);background:#fdfaf8;padding:14px 12px;margin:0 -12px 14px}
+    .posted-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .posted-card-title{font-size:15px;font-weight:900;color:var(--red-deep)}
+    .posted-card-close{width:auto;padding:4px 10px;font-size:12px;background:#fff;color:var(--ink);border:1px solid #d8cfcb;cursor:pointer}
+    .posted-card-body{margin-top:6px;font-size:13px;line-height:1.6}
+    .posted-card-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+    .posted-card-actions .share-btn{padding:8px 14px;font-size:13px}
     .notice{margin:0 -12px;padding:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fdfaf8}
     label{font-size:12px}
     input,select,textarea{padding:10px 12px}
@@ -310,6 +327,17 @@
 
 <section id="tab-board">
       <div class="panel">
+        <div class="posted-card hidden" id="posted-card" role="status">
+          <div class="posted-card-head">
+            <span class="posted-card-title">募集を出しました</span>
+            <button class="posted-card-close" id="btn-close-posted" type="button">閉じる</button>
+          </div>
+          <div class="posted-card-body" id="posted-card-body"></div>
+          <div class="posted-card-actions">
+            <button class="share-btn x-share" id="btn-posted-share-x" type="button">Xでシェア</button>
+            <button class="share-btn" id="btn-posted-copy-link" type="button">リンクコピー</button>
+          </div>
+        </div>
         <div class="panel-head">
           <h2 class="panel-title">ワンマン招待交換一覧（開催日が近い順）</h2>
           <span class="muted" id="posts-count"></span>
@@ -1075,11 +1103,75 @@
       return !!flags[activeCategory];
     }
 
+    const sharedPostId = new URLSearchParams(window.location.search).get("post");
+    let sharedPostScrolled = false;
+
+    function postShareUrl(postId) {
+      return `https://wakuchen.com/?post=${encodeURIComponent(postId)}`;
+    }
+
+    function postShareText(p) {
+      const dObj = p.event_date ? new Date(p.event_date + "T00:00:00") : null;
+      const dateText = dObj
+        ? `${dObj.getMonth() + 1}/${dObj.getDate()}(${"日月火水木金土"[dObj.getDay()]})`
+        : "日程未定";
+      const details = [];
+      if (p.benefit_summary) details.push(`特典：${p.benefit_summary}`);
+      if (p.capacity) details.push(`定員${p.capacity}人`);
+      if (policyLabel[p.ticket_policy]) details.push(`チケット代：${policyLabel[p.ticket_policy]}`);
+      const lines = [
+        `「${p.offer_group}」の招待枠を募集しています！`,
+        `${dateText} ${p.venue || "会場未定"}`,
+      ];
+      if (details.length) lines.push(details.join("／"));
+      lines.push("気になる方はこちらからどうぞ", "#枠チェン");
+      return lines.join("\n");
+    }
+
+    function sharePostToX(p) {
+      const url = "https://x.com/intent/post?text=" + encodeURIComponent(postShareText(p))
+        + "&url=" + encodeURIComponent(postShareUrl(p.id));
+      window.open(url, "_blank", "noopener");
+    }
+
+    async function copyPostLink(p, btn) {
+      const link = postShareUrl(p.id);
+      try {
+        await navigator.clipboard.writeText(link);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = link;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      const original = btn.textContent;
+      btn.textContent = "コピーしました";
+      setTimeout(() => { btn.textContent = original; }, 1600);
+    }
+
+    let lastPostedPost = null;
+    function showPostedCard(post) {
+      if (!post) return;
+      lastPostedPost = post;
+      const dObj = post.event_date ? new Date(post.event_date + "T00:00:00") : null;
+      const dateText = dObj
+        ? `${dObj.getMonth() + 1}/${dObj.getDate()}(${"日月火水木金土"[dObj.getDay()]})`
+        : "日程未定";
+      document.getElementById("posted-card-body").innerHTML =
+        `<strong>${esc(post.offer_group)}</strong><br />${esc(dateText)} ${esc(post.venue || "会場未定")}` +
+        `<br /><span class="muted">Xでシェアすると、行きたい人に見つけてもらいやすくなります。</span>`;
+      document.getElementById("posted-card").classList.remove("hidden");
+      document.getElementById("posted-card").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
     function renderPosts() {
       const q = (searchInput.value || "").trim().toLowerCase();
       const sorted = sortByNearestDate(allPosts);
 
       const filtered = sorted.filter(p => {
+        if (sharedPostId && p.id === sharedPostId) return true;
         if (!matchesCategory(p)) return false;
         if (!q) return true;
         const author = userMap.get(p.author_id);
@@ -1090,6 +1182,9 @@
         return hay.includes(q);
       });
 
+      if (sharedPostId) {
+        filtered.sort((a, b) => (b.id === sharedPostId) - (a.id === sharedPostId));
+      }
       postsCount.textContent = `${filtered.length}件`;
 
       if (filtered.length === 0) {
@@ -1116,6 +1211,9 @@
         const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
         const imageHtml = p.image_url ? `<img class="post-img" src="${esc(p.image_url)}" alt="添付画像" />` : "";
 
+        const shareActions = isOwner
+          ? `<button class="share-btn x-share" type="button" data-share-x="${p.id}">Xでシェア</button><button class="share-btn" type="button" data-copy-link="${p.id}">リンクコピー</button>`
+          : "";
         const ownerActions = isOwner
           ? `
             <button class="secondary" type="button" data-toggle-edit="${p.id}" style="width:auto; padding:5px 10px; font-size:12px;">編集</button>
@@ -1157,7 +1255,7 @@
         const md = dObj ? `${dObj.getMonth() + 1}/${dObj.getDate()}` : "未定";
         const yr = dObj ? `${dObj.getFullYear()}` : "";
         return `
-          <div class="item" data-post-card="${p.id}">
+          <div class="item${sharedPostId && p.id === sharedPostId ? " shared-highlight" : ""}" data-post-card="${p.id}">
             <div class="item-main">
               <div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span></div>
               <div class="item-body">
@@ -1177,7 +1275,7 @@
               </div>
             </div>
             ${imageHtml}
-            <div class="item-actions">${applyHtml}${ownerActions}</div>
+            <div class="item-actions">${applyHtml}${ownerActions}${shareActions}</div>
             ${editBoxHtml}
           </div>
         `;
@@ -1198,6 +1296,19 @@
       postsList.querySelectorAll("[data-save-edit]").forEach(btn => {
         btn.onclick = () => savePostEdit(btn.dataset.saveEdit, btn.closest("[data-post-card]"));
       });
+      postsList.querySelectorAll("[data-share-x]").forEach(btn => {
+        btn.onclick = () => { const p = postMap.get(btn.dataset.shareX); if (p) sharePostToX(p); };
+      });
+      postsList.querySelectorAll("[data-copy-link]").forEach(btn => {
+        btn.onclick = () => { const p = postMap.get(btn.dataset.copyLink); if (p) copyPostLink(p, btn); };
+      });
+      if (sharedPostId && !sharedPostScrolled) {
+        const card = postsList.querySelector(`[data-post-card="${CSS.escape(sharedPostId)}"]`);
+        if (card) {
+          sharedPostScrolled = true;
+          setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+        }
+      }
     }
 
     async function loadPosts() {
@@ -2101,13 +2212,13 @@
         image_url: imageUrl,
         ticket_policy: document.getElementById("ticket_policy").value,
       };
-      let { error } = await supabase.from("posts").insert(payload);
+      let { data: createdPost, error } = await supabase.from("posts").insert(payload).select().single();
       // capacityカラム追加SQLの実行前にマージされても投稿が壊れないよう、
       // カラム未追加エラーなら定員を除いて再送する
       let capacityDropped = false;
       if (error && /capacity/.test(error.message || "")) {
         const { capacity: _dropped, ...rest } = payload;
-        ({ error } = await supabase.from("posts").insert(rest));
+        ({ data: createdPost, error } = await supabase.from("posts").insert(rest).select().single());
         capacityDropped = !error && capacity !== null;
       }
       if (error) {
@@ -2120,8 +2231,18 @@
       document.getElementById("capacity").value = "";
       await loadPosts();
       switchTab("board");
+      showPostedCard(createdPost || allPosts.find(p => p.author_id === currentUser.id));
     };
 
+    document.getElementById("btn-close-posted").onclick = () => {
+      document.getElementById("posted-card").classList.add("hidden");
+    };
+    document.getElementById("btn-posted-share-x").onclick = () => {
+      if (lastPostedPost) sharePostToX(lastPostedPost);
+    };
+    document.getElementById("btn-posted-copy-link").onclick = (e) => {
+      if (lastPostedPost) copyPostLink(lastPostedPost, e.currentTarget);
+    };
     searchInput.oninput = renderPosts;
     document.querySelectorAll("[data-category]").forEach(chip => {
       chip.onclick = () => {
