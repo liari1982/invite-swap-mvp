@@ -368,6 +368,8 @@
         </div>
         <label>招待特典</label>
         <input id="benefit_summary" placeholder="例：写メ券 / 囲み" />
+        <label>招待枠の定員（人・任意）</label>
+        <input id="capacity" type="number" min="1" step="1" inputmode="numeric" placeholder="例：5" />
         <label>メモ</label>
         <input id="memo" placeholder="例：整理番号相談可 / 当日手渡し希望" />
         <label>画像添付（任意）</label>
@@ -687,21 +689,40 @@
       await loadPosts();
     }
 
+    // 定員入力の検証: 空欄はnull（未設定）、1以上の整数のみ。無効ならundefined
+    function parseCapacity(value) {
+      const text = String(value ?? "").trim();
+      if (!text) return null;
+      const n = Number(text);
+      return Number.isInteger(n) && n >= 1 ? n : undefined;
+    }
+
     async function savePostEdit(postId, cardEl) {
       if (!currentUser) return alert("ログインしてください");
+      const capacity = parseCapacity(cardEl.querySelector('[data-field="capacity"]').value);
+      if (capacity === undefined) return alert("招待枠の定員は1以上の整数で入力してください");
       const payload = {
         offer_group: cardEl.querySelector('[data-field="offer_group"]').value.trim(),
         event_date: cardEl.querySelector('[data-field="event_date"]').value,
         venue: cardEl.querySelector('[data-field="venue"]').value.trim(),
         benefit_summary: cardEl.querySelector('[data-field="benefit_summary"]').value.trim(),
         memo: cardEl.querySelector('[data-field="memo"]').value.trim() || null,
+        capacity,
         ticket_policy: cardEl.querySelector('[data-field="ticket_policy"]').value,
       };
-      const { error } = await supabase
+      let { error } = await supabase
         .from("posts")
         .update(payload)
         .eq("id", postId)
         .eq("author_id", currentUser.id);
+
+      // capacityカラム追加SQLの実行前にマージされても編集が壊れないよう、
+      // カラム未追加エラーなら定員を除いて再送する
+      if (error && /capacity/.test(error.message || "")) {
+        const { capacity: _dropped, ...rest } = payload;
+        ({ error } = await supabase.from("posts").update(rest).eq("id", postId).eq("author_id", currentUser.id));
+        if (!error && capacity !== null) alert("保存しました。ただし定員はまだ保存できません（管理者の設定待ちです）");
+      }
 
       if (error) return alert("更新エラー: " + error.message);
       await loadPosts();
@@ -793,6 +814,8 @@
               </div>
               <label>招待特典</label>
               <input data-field="benefit_summary" value="${esc(p.benefit_summary)}" />
+              <label>招待枠の定員（人・任意）</label>
+              <input type="number" min="1" step="1" inputmode="numeric" data-field="capacity" value="${esc(p.capacity ?? "")}" placeholder="例：5" />
               <label>メモ</label>
               <input data-field="memo" value="${esc(p.memo || "")}" />
               <label>チケット代</label>
@@ -823,6 +846,7 @@
                 <div class="tag-row">
                   <span class="tag policy">${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</span>
                   <span class="tag">特典: ${esc(p.benefit_summary || "-")}</span>
+                  ${p.capacity ? `<span class="tag">定員 ${esc(p.capacity)}人</span>` : ""}
                 </div>
                 ${memoHtml}
                 <div class="item-top">
@@ -986,7 +1010,7 @@
       }
       el.innerHTML = `
         <strong>${esc(post.offer_group)}</strong><br />
-        ${esc(post.event_date || "日程未定")} / ${esc(post.venue || "会場未定")} / ${esc(policyLabel[post.ticket_policy] || post.ticket_policy)}
+        ${esc(post.event_date || "日程未定")} / ${esc(post.venue || "会場未定")} / ${esc(policyLabel[post.ticket_policy] || post.ticket_policy)}${post.capacity ? ` / 定員 ${esc(post.capacity)}人` : ""}
         ${post.memo ? `<br />募集メモ：${esc(post.memo)}` : ""}
       `;
     }
@@ -1458,6 +1482,11 @@
     document.getElementById("btn-post").onclick = async () => {
       if (!currentUser) return alert("ログインしてください");
       const postStatus = document.getElementById("post-status");
+      const capacity = parseCapacity(document.getElementById("capacity").value);
+      if (capacity === undefined) {
+        postStatus.textContent = "招待枠の定員は1以上の整数で入力してください";
+        return alert("招待枠の定員は1以上の整数で入力してください");
+      }
       const file = document.getElementById("post_image").files[0];
 
       postStatus.textContent = file ? "画像をアップロード中..." : "投稿中...";
@@ -1477,17 +1506,27 @@
         venue: document.getElementById("venue").value.trim(),
         benefit_summary: document.getElementById("benefit_summary").value.trim(),
         memo: document.getElementById("memo").value.trim() || null,
+        capacity,
         image_url: imageUrl,
         ticket_policy: document.getElementById("ticket_policy").value,
       };
-      const { error } = await supabase.from("posts").insert(payload);
+      let { error } = await supabase.from("posts").insert(payload);
+      // capacityカラム追加SQLの実行前にマージされても投稿が壊れないよう、
+      // カラム未追加エラーなら定員を除いて再送する
+      let capacityDropped = false;
+      if (error && /capacity/.test(error.message || "")) {
+        const { capacity: _dropped, ...rest } = payload;
+        ({ error } = await supabase.from("posts").insert(rest));
+        capacityDropped = !error && capacity !== null;
+      }
       if (error) {
         postStatus.textContent = "投稿エラー: " + error.message;
         return alert("投稿エラー: " + error.message);
       }
 
-      postStatus.textContent = "";
+      postStatus.textContent = capacityDropped ? "投稿しました。ただし定員はまだ保存できません（管理者の設定待ちです）" : "";
       document.getElementById("post_image").value = "";
+      document.getElementById("capacity").value = "";
       await loadPosts();
       switchTab("board");
     };
