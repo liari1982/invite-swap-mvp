@@ -291,6 +291,13 @@
     .match-section .row{margin-top:10px}
     .match-section input{margin-top:10px}
     .match-section .cancel-reason{margin-top:0;margin-bottom:10px}
+    .review-rating-buttons{display:flex;margin-top:10px;border:1px solid #c9c0ba;border-radius:4px;overflow:hidden}
+    .review-rating-buttons button{flex:1 1 0;width:auto;padding:11px 6px;border:none;border-right:1px solid var(--line);border-radius:0;background:#fff;color:var(--ink);font-size:14px}
+    .review-rating-buttons button:last-child{border-right:none}
+    .review-rating-buttons button.active{background:var(--red);color:#fff}
+    .review-rating-buttons button:disabled{opacity:1;cursor:not-allowed}
+    .review-rating-buttons button:disabled:not(.active){color:var(--muted);background:#f4f1ef}
+    #btn-submit-review{margin-top:10px}
     /* 評価実績（良い/普通/悪い の内訳） */
     .rating-summary{font-size:11.5px;color:var(--muted);font-weight:700}
     .rating-summary .r-good{color:var(--ok)}
@@ -541,15 +548,13 @@
             </div>
             <div class="match-section">
               <strong style="font-size:13px;">当日評価（良い・普通で実績加算）</strong>
-              <div class="row">
-                <select id="review-rating">
-                  <option value="good">良い</option>
-                  <option value="ok">普通</option>
-                  <option value="bad">悪い</option>
-                </select>
-                <button class="ok" id="btn-submit-review" type="button">評価を送信</button>
+              <div class="review-rating-buttons" id="review-rating" role="radiogroup" aria-label="当日評価">
+                <button type="button" role="radio" aria-checked="true" data-rating="good" class="active">良い</button>
+                <button type="button" role="radio" aria-checked="false" data-rating="ok">普通</button>
+                <button type="button" role="radio" aria-checked="false" data-rating="bad">悪い</button>
               </div>
               <input id="review-comment" placeholder="ひとことメモ（任意・例：時間通りで助かりました）" />
+              <button class="ok" id="btn-submit-review" type="button">評価を送信</button>
             </div>
             <div class="match-section">
               <input id="cancel-reason" class="cancel-reason" placeholder="キャンセル理由（例：体調不良 / 都合がつかなくなった）" />
@@ -1533,6 +1538,7 @@
       chatBox.classList.add("hidden");
       document.getElementById("chat-input").value = "";
       document.getElementById("review-comment").value = "";
+      setReviewRating("good");
       document.getElementById("cancel-reason").value = "";
       chatImageFile = null;
       document.getElementById("chat-image").value = "";
@@ -1582,6 +1588,7 @@
         `合意画面＆メッセージ：${partner?.display_name || "相手"}（実績 ${partner?.completed_count ?? 0}${ratingSummaryText(partnerId) ? `・${ratingSummaryText(partnerId)}` : ""}）`;
       setStatusBadge(document.getElementById("chat-status-badge"), match.status);
 
+      setReviewRating("good");
       renderTargetPostSummary(match);
       renderAgreementUI(match);
       syncChatGate(match);
@@ -1655,6 +1662,17 @@
       }
     }
 
+    let selectedReviewRating = "good";
+    function setReviewRating(rating, disabled = false) {
+      selectedReviewRating = ["good", "ok", "bad"].includes(rating) ? rating : "good";
+      document.querySelectorAll("#review-rating [data-rating]").forEach(btn => {
+        const active = btn.dataset.rating === selectedReviewRating;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-checked", String(active));
+        btn.disabled = disabled;
+      });
+    }
+
     function renderAgreementUI(match) {
       const ag = match.agreement || {};
       const isHost = currentUser && match.host_id === currentUser.id;
@@ -1691,16 +1709,17 @@
       updateAgreeButtonState(match);
 
       const myReview = isHost ? ag.host_review : ag.guest_review;
-      const reviewSelect = document.getElementById("review-rating");
       const reviewComment = document.getElementById("review-comment");
       const reviewBtn = document.getElementById("btn-submit-review");
+      const reviewLocked = match.status === "cancelled" || match.status === "completed" || Boolean(myReview);
       if (myReview) {
-        reviewSelect.value = myReview.rating || "good";
+        setReviewRating(myReview.rating || "good", reviewLocked);
         reviewComment.value = myReview.comment || "";
       } else {
+        setReviewRating(selectedReviewRating, reviewLocked);
         reviewComment.value = "";
       }
-      reviewBtn.disabled = match.status === "cancelled" || match.status === "completed" || Boolean(myReview);
+      reviewBtn.disabled = reviewLocked;
       reviewBtn.textContent = myReview ? "評価済み" : "評価を送信";
 
       const reasonInput = document.getElementById("cancel-reason");
@@ -1806,7 +1825,7 @@
       if (isHost && prev.host_review) return alert("すでに評価を送信済みです");
       if (!isHost && prev.guest_review) return alert("すでに評価を送信済みです");
 
-      const rating = document.getElementById("review-rating").value;
+      const rating = selectedReviewRating;
       const comment = document.getElementById("review-comment").value.trim() || null;
       const myReview = { rating, comment, at: new Date().toISOString() };
 
@@ -2345,6 +2364,9 @@
     document.getElementById("agree-newbie").addEventListener("change", () => updateAgreeButtonState());
     document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
     document.getElementById("btn-toggle-agree").onclick = () => saveAgreement(true);
+    document.querySelectorAll("#review-rating [data-rating]").forEach(btn => {
+      btn.onclick = () => setReviewRating(btn.dataset.rating);
+    });
     document.getElementById("btn-submit-review").onclick = submitReview;
     document.getElementById("btn-toggle-cancel").onclick = toggleCancelAgreement;
     document.getElementById("btn-send").onclick = sendMessage;
