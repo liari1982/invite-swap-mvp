@@ -34,7 +34,7 @@
       z-index: 10;
     }
     .header-inner {
-      max-width: 860px;
+      max-width: 980px;
       margin: 0 auto;
       padding: 10px 14px;
       display: flex;
@@ -85,7 +85,7 @@
       cursor: pointer;
     }
     main {
-      max-width: 860px;
+      max-width: 980px;
       margin: 14px auto 24px;
       padding: 0 14px;
     }
@@ -120,6 +120,20 @@
       font-size: 15px;
       font-weight: 800;
       margin: 0;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .toolbar input {
+      flex: 1 1 220px;
+    }
+    .toolbar button {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 13px;
     }
     label {
       display: block;
@@ -166,44 +180,64 @@
       border-color: #ffa8a8;
       color: #c92a2a;
     }
+    /* 募集一覧：2列グリッド */
+    .posts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 700px) {
+      .posts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
     .item {
       border: 1px solid var(--line);
       border-radius: 6px;
       padding: 12px;
-      margin-bottom: 10px;
       background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
     }
     .item-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--muted);
-      margin-bottom: 6px;
       flex-wrap: wrap;
     }
     .swap-text {
       font-size: 15px;
       font-weight: 800;
-      margin-bottom: 6px;
+      word-break: break-word;
     }
     .meta {
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--muted);
-      margin-bottom: 8px;
+      word-break: break-word;
     }
     .post-img {
-      max-width: 100%;
-      max-height: 260px;
+      width: 100%;
+      max-height: 190px;
       object-fit: cover;
       border-radius: 6px;
       border: 1px solid var(--line);
       display: block;
-      margin: 8px 0;
+    }
+    .item-actions {
+      margin-top: auto;
+      padding-top: 4px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
     }
     .edit-box {
-      margin-top: 10px;
+      margin-top: 6px;
       padding: 10px;
       border: 1px dashed #cfd4dc;
       border-radius: 6px;
@@ -280,7 +314,7 @@
       padding-bottom: env(safe-area-inset-bottom);
     }
     .bottom-nav-inner {
-      max-width: 860px;
+      max-width: 980px;
       margin: 0 auto;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -342,8 +376,13 @@
     <section id="tab-board">
       <div class="panel">
         <div class="panel-head">
-          <h2 class="panel-title">ワンマン招待交換一覧</h2>
-          <button class="secondary" id="btn-reload-posts" type="button" style="width:auto; padding:6px 12px;">更新</button>
+          <h2 class="panel-title">ワンマン招待交換一覧（開催日が近い順）</h2>
+          <span class="muted" id="posts-count"></span>
+        </div>
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="グループ名・会場・特典・メモ・投稿者で検索..." />
+          <button class="secondary" id="btn-clear-search" type="button">クリア</button>
+          <button class="secondary" id="btn-reload-posts" type="button">更新</button>
         </div>
         <div id="posts-list" class="muted">読み込み中...</div>
       </div>
@@ -483,6 +522,7 @@
     let currentUser = null;
     let activeMatch = null;
     let msgChannel = null;
+    let allPosts = [];
     const userMap = new Map();
 
     const authBox = document.getElementById("auth-box");
@@ -491,6 +531,8 @@
     const authStatus = document.getElementById("auth-status");
     const btnLogout = document.getElementById("btn-logout");
     const postsList = document.getElementById("posts-list");
+    const postsCount = document.getElementById("posts-count");
+    const searchInput = document.getElementById("search-input");
     const matchesList = document.getElementById("matches-list");
     const matchesBox = document.getElementById("matches-box");
     const chatBox = document.getElementById("chat-box");
@@ -641,24 +683,46 @@
       await loadPosts();
     }
 
-    async function loadPosts() {
-      const { data: posts, error } = await supabase
-        .from("posts")
-        .select("*")
-        .order("created_at", { ascending: false });
+    function sortByNearestDate(posts) {
+      return [...(posts || [])].sort((a, b) => {
+        const da = a.event_date || "9999-12-31";
+        const db = b.event_date || "9999-12-31";
+        if (da !== db) return da.localeCompare(db);
+        return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+      });
+    }
 
-      if (error) {
-        postsList.textContent = "読み込みエラー: " + error.message;
+    function renderPosts() {
+      const q = (searchInput.value || "").trim().toLowerCase();
+      const sorted = sortByNearestDate(allPosts);
+
+      const filtered = q
+        ? sorted.filter(p => {
+            const author = userMap.get(p.author_id);
+            const hay = [
+              p.offer_group,
+              p.want_group,
+              p.event_date,
+              p.venue,
+              p.benefit_summary,
+              p.memo,
+              author?.display_name,
+              author?.x_handle
+            ].join(" ").toLowerCase();
+            return hay.includes(q);
+          })
+        : sorted;
+
+      postsCount.textContent = `${filtered.length}件`;
+
+      if (filtered.length === 0) {
+        postsList.className = "muted";
+        postsList.textContent = q ? "検索条件に合う募集はありません。" : "まだ募集はありません。";
         return;
       }
-      if (!posts || posts.length === 0) {
-        postsList.textContent = "まだ募集はありません。";
-        return;
-      }
 
-      await fetchUsersMap(posts.map(p => p.author_id));
-
-      postsList.innerHTML = posts.map(p => {
+      postsList.className = "posts-grid";
+      postsList.innerHTML = filtered.map(p => {
         const author = userMap.get(p.author_id);
         const count = author?.completed_count ?? 0;
         const handleText = author?.x_handle ? ` @${esc(author.x_handle)}` : "";
@@ -668,7 +732,7 @@
           ? `<span class="muted">応募するにはログイン</span>`
           : isOwner
             ? `<span class="badge">自分の募集</span>`
-            : `<button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:7px 14px;">応募する</button>`;
+            : `<button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:6px 12px; font-size:12.5px;">応募する</button>`;
 
         const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
         const imageHtml = p.image_url
@@ -677,10 +741,13 @@
 
         const ownerActions = isOwner
           ? `
-            <div class="row" style="margin-top:8px; max-width:240px;">
-              <button class="secondary" type="button" data-toggle-edit="${p.id}" style="padding:5px 10px; font-size:12.5px;">編集</button>
-              <button class="danger" type="button" data-delete-post="${p.id}" style="padding:5px 10px; font-size:12.5px;">削除</button>
-            </div>
+            <button class="secondary" type="button" data-toggle-edit="${p.id}" style="width:auto; padding:5px 10px; font-size:12px;">編集</button>
+            <button class="danger" type="button" data-delete-post="${p.id}" style="width:auto; padding:5px 10px; font-size:12px;">削除</button>
+          `
+          : "";
+
+        const editBoxHtml = isOwner
+          ? `
             <div class="edit-box hidden" data-edit-box="${p.id}">
               <label>出す側</label>
               <input data-field="offer_group" value="${esc(p.offer_group)}" />
@@ -714,14 +781,18 @@
           <div class="item" data-post-card="${p.id}">
             <div class="item-top">
               <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
-              <span class="badge brand">交換実績 ${count}</span>
+              <span class="badge brand">実績 ${count}</span>
             </div>
             <div class="swap-text">${titleText}</div>
-            <div class="meta">${esc(p.event_date)} / ${esc(p.venue)} / 特典: ${esc(p.benefit_summary)} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
+            <div class="meta">${esc(p.event_date || "日程未定")} / ${esc(p.venue || "会場未定")} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
+            <div class="meta">特典: ${esc(p.benefit_summary || "-")}</div>
             ${memoHtml}
             ${imageHtml}
-            <div>${applyHtml}</div>
-            ${ownerActions}
+            <div class="item-actions">
+              ${applyHtml}
+              ${ownerActions}
+            </div>
+            ${editBoxHtml}
           </div>
         `;
       }).join("");
@@ -741,6 +812,23 @@
       postsList.querySelectorAll("[data-save-edit]").forEach(btn => {
         btn.onclick = () => savePostEdit(btn.dataset.saveEdit, btn.closest("[data-post-card]"));
       });
+    }
+
+    async function loadPosts() {
+      const { data: posts, error } = await supabase
+        .from("posts")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        postsList.className = "muted";
+        postsList.textContent = "読み込みエラー: " + error.message;
+        return;
+      }
+
+      allPosts = posts || [];
+      await fetchUsersMap(allPosts.map(p => p.author_id));
+      renderPosts();
     }
 
     async function applyToPost(postId, hostId) {
@@ -1058,6 +1146,11 @@
       switchTab("board");
     };
 
+    searchInput.oninput = renderPosts;
+    document.getElementById("btn-clear-search").onclick = () => {
+      searchInput.value = "";
+      renderPosts();
+    };
     document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
     document.getElementById("btn-toggle-agree").onclick = () => saveAgreement(true);
     document.getElementById("btn-complete").onclick = markCompleted;
