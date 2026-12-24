@@ -827,7 +827,7 @@
                 ${memoHtml}
                 <div class="item-top">
                   <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
-                  <span class="badge brand">実績 ${count}</span>
+                  ${count > 0 ? `<span class="badge brand">実績 ${count}</span>` : ""}
                 </div>
               </div>
             </div>
