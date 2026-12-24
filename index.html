@@ -163,6 +163,11 @@
       background: #f1f3f5;
       color: var(--ink);
     }
+    button.danger {
+      background: #fff5f5;
+      border-color: #ffa8a8;
+      color: #c92a2a;
+    }
     .item {
       border: 1px solid var(--line);
       border-radius: 6px;
@@ -226,7 +231,6 @@
       チケット転売・決済仲介は行いません。募集の投稿と一覧閲覧のみを行っています。
     </div>
 
-    <!-- 未ログイン時のみ表示 -->
     <section class="panel" id="auth-box">
       <div class="panel-head">
         <h2 class="panel-title">ログイン</h2>
@@ -272,6 +276,10 @@
             <label>会場</label>
             <input id="venue" placeholder="例：Spotify O-WEST" />
           </div>
+          <div>
+            <label>定員（枠数）</label>
+            <input id="capacity" type="number" min="1" max="50" value="1" />
+          </div>
         </div>
         <label>招待特典</label>
         <input id="benefit_summary" placeholder="例：写メ券 / 囲み" />
@@ -288,7 +296,6 @@
       </div>
     </section>
 
-    <!-- ログイン後に使うアカウント画面 -->
     <section id="tab-account" class="hidden">
       <div class="panel">
         <div class="panel-head">
@@ -409,6 +416,20 @@
       }
     }
 
+    async function deletePost(postId) {
+      if (!currentUser) return alert("ログインしてください");
+      if (!confirm("この募集を削除しますか？")) return;
+
+      const { error } = await supabase
+        .from("posts")
+        .delete()
+        .eq("id", postId)
+        .eq("author_id", currentUser.id);
+
+      if (error) return alert("削除エラー: " + error.message);
+      await loadPosts();
+    }
+
     async function loadPosts() {
       const { data: posts, error } = await supabase
         .from("posts")
@@ -430,21 +451,31 @@
         const author = userMap.get(p.author_id);
         const count = author?.completed_count ?? 0;
         const handleText = author?.x_handle ? ` @${esc(author.x_handle)}` : "";
-        const ownerBadge = currentUser && currentUser.id === p.author_id
+        const isOwner = currentUser && currentUser.id === p.author_id;
+        const ownerBadge = isOwner
           ? `<span class="badge">自分の募集</span>`
           : `<span class="badge brand">交換実績 ${count}</span>`;
+        const capText = p.capacity ? `定員 ${esc(p.capacity)}名` : "定員 1名";
+        const deleteBtnHtml = isOwner
+          ? `<div style="margin-top:8px;"><button class="danger" type="button" data-delete-post="${p.id}" style="width:auto; padding:5px 12px; font-size:12.5px;">削除</button></div>`
+          : "";
 
         return `
           <div class="item">
             <div class="item-top">
               <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
-              ${ownerBadge}
+              <span><span class="badge">${capText}</span> ${ownerBadge}</span>
             </div>
             <div class="swap-text">${esc(p.offer_group)} ⇄ ${esc(p.want_group)}</div>
             <div class="meta">${esc(p.event_date)} / ${esc(p.venue)} / 特典: ${esc(p.benefit_summary)} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
+            ${deleteBtnHtml}
           </div>
         `;
       }).join("");
+
+      postsList.querySelectorAll("[data-delete-post]").forEach(btn => {
+        btn.onclick = () => deletePost(btn.dataset.deletePost);
+      });
     }
 
     document.getElementById("btn-login").onclick = async () => {
@@ -492,12 +523,14 @@
       const postStatus = document.getElementById("post-status");
       postStatus.textContent = "投稿中...";
 
+      const capacity = Math.max(1, parseInt(document.getElementById("capacity").value, 10) || 1);
       const payload = {
         author_id: currentUser.id,
         offer_group: document.getElementById("offer_group").value,
         want_group: document.getElementById("want_group").value,
         event_date: document.getElementById("event_date").value,
         venue: document.getElementById("venue").value,
+        capacity,
         benefit_summary: document.getElementById("benefit_summary").value,
         ticket_policy: document.getElementById("ticket_policy").value,
       };
