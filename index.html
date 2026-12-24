@@ -307,6 +307,9 @@
     .agree-slot-label{font-size:12px;font-weight:900;color:var(--red-deep);margin-bottom:2px}
     .agree-slot .target-summary{margin-top:4px}
     #btn-toggle-agree{width:100%;margin-top:16px;padding:13px;font-size:15px}
+    #btn-withdraw-application{width:100%;margin-top:12px;padding:11px;font-size:14px}
+    .cancel-note{font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:10px}
+    .cancel-note:empty{display:none}
     .chat-lock{padding:0 0 10px;margin-bottom:8px}
     .chat-log{margin-bottom:10px}
     .site-footer{max-width:980px;margin:0 auto;padding:14px 12px 18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);text-align:center;line-height:1.9}
@@ -548,6 +551,8 @@
             <div id="target-post-summary"></div>
             <button class="primary" id="btn-toggle-agree" type="button">合意する</button>
             <div class="agree-note" id="agree-flow-note"></div>
+            <button class="danger hidden" id="btn-withdraw-application" type="button">申請を取り消す</button>
+            <div class="agree-note hidden" id="withdraw-note">間違えて申請した場合は、募集主が合意する前なら取り消せます。取り消すと相手の一覧からも消えます。</div>
           </div>
 
           <div>
@@ -574,7 +579,8 @@
               <input id="review-comment" placeholder="ひとことメモ（任意・例：時間通りで助かりました）" />
               <button class="ok" id="btn-submit-review" type="button">評価を送信</button>
             </div>
-            <div class="match-section">
+            <div class="match-section" id="cancel-section">
+              <div class="cancel-note" id="cancel-note"></div>
               <input id="cancel-reason" class="cancel-reason" placeholder="キャンセル理由（例：体調不良 / 都合がつかなくなった）" />
               <button class="danger" id="btn-toggle-cancel" type="button">キャンセルを申請する</button>
             </div>
@@ -715,6 +721,19 @@
 
     function canChat(match) {
       return match && (match.status === "agreed" || match.status === "completed");
+    }
+
+    // 申請取り消し（合意前）: 申請者（guest）が間違えて「招待を受ける／交換申請」を
+    // 押したときに、自分だけで取り消せる。合意後は既存のキャンセル申請を使う。
+    function isWithdrawn(match) {
+      return Boolean(match && match.status === "cancelled" && match.agreement?.withdrawn === true);
+    }
+    function canWithdrawApplication(match) {
+      if (!currentUser || !match) return false;
+      const ag = match.agreement || {};
+      return match.guest_id === currentUser.id
+        && match.status === "negotiating"
+        && !(ag.host_agreed && ag.guest_agreed);
     }
 
     function esc(str) {
@@ -918,7 +937,7 @@
         .on("postgres_changes", { event: "*", schema: "public", table: "matches" }, async () => {
           const { data } = await supabase.from("matches").select("*")
             .or(`host_id.eq.${currentUser.id},guest_id.eq.${currentUser.id}`);
-          if (data) { allMatches = data; refreshBadges(); }
+          if (data) { allMatches = data.filter(m => !isWithdrawn(m)); refreshBadges(); }
         })
         .subscribe();
     }
@@ -1515,15 +1534,6 @@
         .eq("guest_id", currentUser.id)
         .maybeSingle();
 
-      if (existing) {
-        if (exchangePostId && !existing.agreement?.exchange_post_id && !existing.exchange_post_id) {
-          alert("すでにこの募集へ申請済みです。");
-        }
-        switchTab("matches");
-        await openMatch(existing.id);
-        return;
-      }
-
       const targetPost = postMap.get(postId);
       const initialAgreement = {
         apply_type: exchangePost ? "exchange" : "invite",
@@ -1542,6 +1552,63 @@
         guest_review: null,
         counted_for_completion: false
       };
+
+      if (existing && !isWithdrawn(existing)) {
+        if (exchangePostId && !existing.agreement?.exchange_post_id && !existing.exchange_post_id) {
+          alert("すでにこの募集へ申請済みです。");
+        }
+        switchTab("matches");
+        await openMatch(existing.id);
+        return;
+      }
+
+      if (existing && isWithdrawn(existing)) {
+        // 取り消し済みの申請を改めて出し直す（同じ募集への再申請）。
+        // 相手側のフラグはDBトリガーで変更できないため、そのまま引き継ぐ。
+        const prev = existing.agreement || {};
+        const revivedAgreement = {
+          ...initialAgreement,
+          exchange_request: prev.host_agreed
+            ? (prev.exchange_request ?? initialAgreement.exchange_request)
+            : initialAgreement.exchange_request,
+          host_saved: Boolean(prev.host_saved),
+          guest_saved: Boolean(prev.guest_saved),
+          host_agreed: Boolean(prev.host_agreed),
+          guest_agreed: false,
+          host_cancel_agreed: Boolean(prev.host_cancel_agreed),
+          guest_cancel_agreed: false,
+          cancel_reason: prev.host_cancel_agreed ? (prev.cancel_reason || null) : null,
+          host_review: prev.host_review || null,
+          guest_review: prev.guest_review || null,
+        };
+        const reviveRow = {
+          status: "negotiating",
+          agreement: revivedAgreement,
+          exchange_post_id: exchangePost ? exchangePost.id : null,
+          updated_at: new Date().toISOString(),
+        };
+        let { data: revived, error: reviveError } = await supabase
+          .from("matches").update(reviveRow)
+          .eq("id", existing.id).eq("guest_id", currentUser.id).eq("status", "cancelled")
+          .select().single();
+        // SQL(013)未実行時は exchange_post_id カラムが無い場合がある。
+        // その場合だけカラムを触らずに再申請する（提示募集の差し替え禁止で
+        // 弾かれた場合は、古い提示募集のまま再申請しないようエラーにする）。
+        if (reviveError && /exchange_post_id|schema cache/i.test(reviveError.message || "") && !/変更できません/.test(reviveError.message || "")) {
+          const { exchange_post_id: _omit, ...rowWithoutExchange } = reviveRow;
+          ({ data: revived, error: reviveError } = await supabase
+            .from("matches").update(rowWithoutExchange)
+            .eq("id", existing.id).eq("guest_id", currentUser.id).eq("status", "cancelled")
+            .select().single());
+        }
+        if (reviveError || !revived) {
+          return alert("再申請できませんでした: " + (reviveError?.message || "状態が変わっています"));
+        }
+        await loadMatches();
+        switchTab("matches");
+        await openMatch(revived.id);
+        return;
+      }
 
       const insertRow = {
         post_id: postId,
@@ -1627,9 +1694,10 @@
         matchesList.textContent = "マッチ取得エラー: " + error.message;
         return;
       }
-      allMatches = matches || [];
+      // 取り消し済みの申請は、申請者・募集主どちらの一覧にも出さない
+      allMatches = (matches || []).filter(m => !isWithdrawn(m));
       await ensureMatchPosts(allMatches);
-      if (!matches || matches.length === 0) {
+      if (allMatches.length === 0) {
         await refreshBadges();
         renderBroadcast();
         renderBulkReview();
@@ -1637,13 +1705,13 @@
         return;
       }
 
-      const partnerIds = matches.map(m => m.host_id === currentUser.id ? m.guest_id : m.host_id);
+      const partnerIds = allMatches.map(m => m.host_id === currentUser.id ? m.guest_id : m.host_id);
       await fetchUsersMap([currentUser.id, ...partnerIds]);
       await refreshBadges();
       renderBroadcast();
       renderBulkReview();
 
-      matchesList.innerHTML = matchGroups(matches).map(({ primary: m, pair }) => {
+      matchesList.innerHTML = matchGroups(allMatches).map(({ primary: m, pair }) => {
         const partnerId = m.host_id === currentUser.id ? m.guest_id : m.host_id;
         const partner = userMap.get(partnerId);
         const post = postMap.get(m.post_id);
@@ -1679,15 +1747,21 @@
                 ${unread ? `<span class="item-badge">未読 ${unread > 99 ? "99+" : unread}</span>` : ""}
               </div>
             </div>
-            <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
-              ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
-            </button>
+            <div class="row">
+              <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
+                ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
+              </button>
+              ${(!pair && canWithdrawApplication(m)) ? `<button class="danger" type="button" data-withdraw-match="${m.id}" style="width:auto; padding:6px 12px;">申請を取り消す</button>` : ""}
+            </div>
           </div>
         `;
       }).join("");
 
       matchesList.querySelectorAll("[data-open-match]").forEach(btn => {
         btn.onclick = () => openMatch(btn.dataset.openMatch);
+      });
+      matchesList.querySelectorAll("[data-withdraw-match]").forEach(btn => {
+        btn.onclick = () => withdrawApplication(btn.dataset.withdrawMatch);
       });
     }
 
@@ -1775,6 +1849,11 @@
         .single();
 
       if (error || !match) return alert("合意画面を開けませんでした");
+      if (isWithdrawn(match)) {
+        alert("この申請は取り消し済みです");
+        await loadMatches();
+        return;
+      }
       // 交換ペアは合意画面を1つにまとめる。代表は先に作られた申請側マッチで、
       // 新規メッセージは代表に送る。既存メッセージは両方を合わせて表示する。
       activeMatch = match;
@@ -1899,6 +1978,18 @@
       reviewBtn.disabled = reviewLocked;
       reviewBtn.textContent = myReviewAll && myReview ? "評価済み" : "評価を送信";
 
+      // 合意前の申請者には「申請を取り消す」を出し、キャンセル申請欄は隠す
+      // （間違えただけなのに理由入力＋相手承認が必要な流れにしない）。
+      const withdrawable = !activePairMatch && canWithdrawApplication(match);
+      document.getElementById("btn-withdraw-application").classList.toggle("hidden", !withdrawable);
+      document.getElementById("withdraw-note").classList.toggle("hidden", !withdrawable);
+      document.getElementById("cancel-section").classList.toggle("hidden", withdrawable);
+      const bothAgreedNow = Boolean(ag.host_agreed) && Boolean(ag.guest_agreed);
+      document.getElementById("cancel-note").textContent =
+        (bothAgreedNow && match.status !== "cancelled" && match.status !== "completed")
+          ? "合意後の取り消しは、理由を書いてキャンセル申請し、相手が承認すると成立します。"
+          : "";
+
       const reasonInput = document.getElementById("cancel-reason");
       reasonInput.value = ag.cancel_reason || "";
       reasonInput.disabled = locked || (partnerCancelAgreed && !iCancelAgreed);
@@ -2007,6 +2098,71 @@
       userMap.clear();
       await refreshSession();
       await loadPosts();
+    }
+
+    let withdrawingApplication = false;
+    async function withdrawApplication(matchId) {
+      if (!currentUser || withdrawingApplication) return;
+      const target = allMatches.find(m => m.id === matchId)
+        || (activeMatch?.id === matchId ? activeMatch : null);
+      if (!target || !canWithdrawApplication(target)) return;
+      const isExchange = target.agreement?.apply_type === "exchange" || Boolean(exchangePostIdOf(target));
+      if (!confirm(isExchange
+        ? "この交換申請を取り消しますか？\n相手の一覧からも消えます。あとから改めて申請することもできます。"
+        : "この申請を取り消しますか？\n相手の一覧からも消えます。あとから改めて申請することもできます。")) return;
+
+      withdrawingApplication = true;
+      try {
+        // 押した直後に募集主が合意していたら取り消せないので、最新状態を確認する
+        const { data: fresh, error: fetchError } = await supabase
+          .from("matches").select("*").eq("id", matchId).single();
+        if (fetchError || !fresh) return alert("申請の状態を確認できませんでした");
+        if (isWithdrawn(fresh)) { await loadMatches(); return; }
+        if (!canWithdrawApplication(fresh)) {
+          alert("すでに合意済みのため、申請の取り消しはできません。合意画面のキャンセル申請を使ってください。");
+          await loadMatches();
+          return;
+        }
+
+        // まず削除を試す（SQL 014 実行後は申請そのものが消える）。
+        // 削除権限が無い間は0件になるので、取り消し済み状態にして両者から隠す。
+        const { data: deleted, error: deleteError } = await supabase
+          .from("matches").delete()
+          .eq("id", matchId).eq("guest_id", currentUser.id).eq("status", "negotiating")
+          .select();
+        if (deleteError || !deleted || deleted.length === 0) {
+          const { data: updated, error: updateError } = await supabase
+            .from("matches")
+            .update({
+              status: "cancelled",
+              agreement: {
+                ...(fresh.agreement || {}),
+                withdrawn: true,
+                withdrawn_at: new Date().toISOString(),
+                guest_cancel_agreed: true,
+                cancel_reason: null,
+              },
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", matchId).eq("guest_id", currentUser.id).eq("status", "negotiating")
+            .select().single();
+          if (updateError || !updated) {
+            alert("申請を取り消せませんでした。状態が変わっている可能性があります。");
+            await loadMatches();
+            return;
+          }
+        }
+
+        if (activeMatch && activeMatchIds().includes(matchId)) {
+          activeMatch = null;
+          activePairMatch = null;
+          unsubscribeChat();
+          chatBox.classList.add("hidden");
+        }
+        await loadMatches();
+      } finally {
+        withdrawingApplication = false;
+      }
     }
 
     async function toggleCancelAgreement() {
@@ -2661,6 +2817,9 @@
     });
     document.getElementById("btn-submit-review").onclick = submitReview;
     document.getElementById("btn-toggle-cancel").onclick = toggleCancelAgreement;
+    document.getElementById("btn-withdraw-application").onclick = () => {
+      if (activeMatch) withdrawApplication(activeMatch.id);
+    };
     document.getElementById("btn-send").onclick = sendMessage;
     document.getElementById("btn-close-match").onclick = closeMatch;
     document.getElementById("chat-image").onchange = async (e) => {
