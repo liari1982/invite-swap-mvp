@@ -24,23 +24,27 @@
       background: var(--bg);
       color: var(--ink);
       line-height: 1.5;
+      padding-bottom: 78px;
     }
     header {
       background: var(--surface);
       border-bottom: 2px solid var(--brand);
+      position: sticky;
+      top: 0;
+      z-index: 10;
     }
     .header-inner {
       max-width: 860px;
       margin: 0 auto;
-      padding: 12px 16px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .logo {
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 800;
       color: var(--brand);
       text-decoration: none;
@@ -48,78 +52,66 @@
     .status-group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
       font-size: 12px;
     }
     .badge {
-      padding: 3px 9px;
+      padding: 3px 8px;
       border-radius: 4px;
       background: #f1f3f5;
       color: var(--ink);
       border: 1px solid var(--line);
       font-weight: 700;
+      max-width: 170px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .badge.brand {
       background: var(--brand-soft);
       color: var(--brand);
       border-color: #f3c2c7;
     }
-    nav {
-      background: var(--surface);
-      border-bottom: 1px solid var(--line);
-    }
-    .nav-inner {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 0 16px;
-      display: flex;
-      gap: 4px;
-      overflow-x: auto;
-    }
-    .nav-btn {
-      background: none;
-      border: none;
-      border-bottom: 3px solid transparent;
-      padding: 11px 14px;
-      font-size: 14px;
+    .header-btn {
+      width: auto;
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
       font-weight: 700;
-      color: var(--muted);
       cursor: pointer;
-      white-space: nowrap;
-    }
-    .nav-btn.active {
-      color: var(--brand);
-      border-bottom-color: var(--brand);
     }
     main {
       max-width: 860px;
-      margin: 18px auto 48px;
-      padding: 0 16px;
+      margin: 14px auto 24px;
+      padding: 0 14px;
     }
     .notice {
       background: var(--surface);
       border: 1px solid var(--line);
       border-left: 4px solid var(--brand);
       border-radius: var(--radius);
-      padding: 10px 14px;
+      padding: 10px 12px;
       font-size: 12.5px;
       color: var(--muted);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .panel {
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
     }
     .panel-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--line);
       flex-wrap: wrap;
@@ -169,6 +161,11 @@
       border-color: #99c2ff;
       color: var(--ok);
     }
+    button.danger {
+      background: #fff5f5;
+      border-color: #ffa8a8;
+      color: #c92a2a;
+    }
     .item {
       border: 1px solid var(--line);
       border-radius: 6px;
@@ -195,6 +192,13 @@
       font-size: 13px;
       color: var(--muted);
       margin-bottom: 8px;
+    }
+    .edit-box {
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px dashed #cfd4dc;
+      border-radius: 6px;
+      background: #fafafa;
     }
     .chat-grid {
       display: grid;
@@ -244,8 +248,53 @@
       color: var(--muted);
       margin-bottom: 2px;
     }
+    .kv {
+      display: grid;
+      grid-template-columns: 100px 1fr;
+      gap: 6px 10px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .kv-label { color: var(--muted); font-weight: 700; }
+    .kv-val { word-break: break-all; }
     .muted { color: var(--muted); font-size: 13px; }
     .hidden { display: none !important; }
+
+    /* 下部4ボタン固定ナビ */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .bottom-nav-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .nav-btn {
+      width: 100%;
+      border: none;
+      border-top: 3px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      padding: 9px 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .nav-btn.active {
+      color: var(--brand);
+      border-top-color: var(--brand);
+      background: var(--brand-soft);
+    }
   </style>
 </head>
 <body>
@@ -255,36 +304,31 @@
       <div class="status-group">
         <span class="badge brand" id="my-count-badge">実績 0</span>
         <span class="badge" id="auth-badge">未ログイン</span>
+        <button class="header-btn" id="btn-header-account" type="button">アカウント</button>
       </div>
     </div>
   </header>
-
-  <nav>
-    <div class="nav-inner">
-      <button class="nav-btn active" data-tab="board" type="button">募集一覧</button>
-      <button class="nav-btn" data-tab="post" type="button">募集を出す</button>
-      <button class="nav-btn" data-tab="matches" type="button">マッチ・チャット</button>
-    </div>
-  </nav>
 
   <main>
     <div class="notice">
       チケット転売・決済仲介は行いません。精算方法・集合場所・新規レギュレーションはマッチ後の合意カードで双方確認してください。
     </div>
 
+    <!-- 未ログイン時のみ表示（ログイン中は非表示） -->
     <section class="panel" id="auth-box">
       <div class="panel-head">
-        <h2 class="panel-title">ログイン / 新規登録</h2>
+        <h2 class="panel-title">ログイン</h2>
         <span class="muted" id="auth-status">閲覧はログイン不要</span>
       </div>
       <div class="row">
-        <input id="email" type="email" placeholder="メールアドレス" />
-        <input id="password" type="password" placeholder="パスワード（6文字以上）" />
+        <input id="email" type="email" autocomplete="email" placeholder="メールアドレス" />
+        <input id="password" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" />
       </div>
       <div class="row" style="margin-top:8px;">
-        <button class="secondary" id="btn-signup" type="button">新規登録</button>
         <button class="primary" id="btn-login" type="button">ログイン</button>
-        <button class="secondary hidden" id="btn-logout" type="button">ログアウト</button>
+      </div>
+      <div style="margin-top:10px; text-align:center; font-size:13px;">
+        <a href="./signup.html" style="color:var(--brand); font-weight:700; text-decoration:none;">新規登録はこちら</a>
       </div>
     </section>
 
@@ -365,6 +409,10 @@
               <button class="ok" id="btn-complete" type="button">交換完了にする</button>
             </div>
             <div class="muted" id="complete-status" style="margin-top:6px;"></div>
+            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
+              <button class="danger" id="btn-toggle-cancel" type="button">キャンセル同意を切替</button>
+              <div class="muted" id="cancel-status" style="margin-top:6px;"></div>
+            </div>
           </div>
 
           <div>
@@ -377,7 +425,40 @@
         </div>
       </div>
     </section>
+
+    <section id="tab-account" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">アカウント</h2>
+          <span class="badge brand" id="acc-count-badge">交換実績 0</span>
+        </div>
+        <div class="kv">
+          <div class="kv-label">メール</div>
+          <div class="kv-val" id="acc-email">-</div>
+          <div class="kv-label">ユーザーID</div>
+          <div class="kv-val" id="acc-uid">-</div>
+        </div>
+        <label for="acc-display-name">表示名</label>
+        <input id="acc-display-name" type="text" placeholder="例：りあり" />
+        <label for="acc-x-handle">XのID（@なし）</label>
+        <input id="acc-x-handle" type="text" placeholder="例：liari_live" />
+        <div class="row" style="margin-top:12px;">
+          <button class="primary" id="btn-save-profile" type="button">プロフィールを保存</button>
+          <button class="secondary" id="btn-logout" type="button">ログアウト</button>
+        </div>
+        <div class="muted" id="acc-status" style="margin-top:8px;"></div>
+      </div>
+    </section>
   </main>
+
+  <nav class="bottom-nav" aria-label="メインナビゲーション">
+    <div class="bottom-nav-inner">
+      <button class="nav-btn active" data-tab="board" type="button">募集一覧</button>
+      <button class="nav-btn" data-tab="post" type="button">募集を出す</button>
+      <button class="nav-btn" data-tab="matches" type="button">マッチ</button>
+      <button class="nav-btn" data-tab="chat" type="button">チャット</button>
+    </div>
+  </nav>
 
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -392,12 +473,14 @@
     let msgChannel = null;
     const userMap = new Map();
 
+    const authBox = document.getElementById("auth-box");
     const authBadge = document.getElementById("auth-badge");
     const myCountBadge = document.getElementById("my-count-badge");
     const authStatus = document.getElementById("auth-status");
     const btnLogout = document.getElementById("btn-logout");
     const postsList = document.getElementById("posts-list");
     const matchesList = document.getElementById("matches-list");
+    const matchesBox = document.getElementById("matches-box");
     const chatBox = document.getElementById("chat-box");
     const chatLog = document.getElementById("chat-log");
 
@@ -411,27 +494,49 @@
       return String(str ?? "")
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;");
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
     }
 
     function switchTab(tab) {
-      document.getElementById("tab-board").classList.toggle("hidden", tab !== "board");
-      document.getElementById("tab-post").classList.toggle("hidden", tab !== "post");
-      document.getElementById("tab-matches").classList.toggle("hidden", tab !== "matches");
+      const needsLogin = (tab === "post" || tab === "matches" || tab === "chat" || tab === "account");
+      const target = (needsLogin && !currentUser) ? "board" : tab;
+      if (needsLogin && !currentUser) {
+        authBox.classList.remove("hidden");
+        alert("先にログインしてください");
+      }
+
+      document.getElementById("tab-board").classList.toggle("hidden", target !== "board");
+      document.getElementById("tab-post").classList.toggle("hidden", target !== "post");
+      document.getElementById("tab-matches").classList.toggle("hidden", target !== "matches" && target !== "chat");
+      document.getElementById("tab-account").classList.toggle("hidden", target !== "account");
+
+      if (target === "matches") {
+        matchesBox.classList.remove("hidden");
+        chatBox.classList.add("hidden");
+      } else if (target === "chat") {
+        matchesBox.classList.add("hidden");
+        chatBox.classList.remove("hidden");
+      }
+
       document.querySelectorAll(".nav-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.tab === tab);
+        btn.classList.toggle("active", btn.dataset.tab === target);
       });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     document.querySelectorAll(".nav-btn").forEach(btn => {
-      btn.onclick = () => {
-        if ((btn.dataset.tab === "post" || btn.dataset.tab === "matches") && !currentUser) {
-          alert("先にログインしてください");
-          return;
-        }
-        switchTab(btn.dataset.tab);
-      };
+      btn.onclick = () => switchTab(btn.dataset.tab);
     });
+
+    document.getElementById("btn-header-account").onclick = () => {
+      if (!currentUser) {
+        authBox.classList.remove("hidden");
+        authBox.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      switchTab("account");
+    };
 
     async function fetchUsersMap(ids) {
       const uniqueIds = [...new Set((ids || []).filter(Boolean))];
@@ -443,27 +548,69 @@
       (data || []).forEach(u => userMap.set(u.id, u));
     }
 
+    function renderAccountUI(user, me) {
+      document.getElementById("acc-email").textContent = user?.email || "-";
+      document.getElementById("acc-uid").textContent = user?.id || "-";
+      document.getElementById("acc-count-badge").textContent = `交換実績 ${me?.completed_count ?? 0}`;
+      document.getElementById("acc-display-name").value = me?.display_name || "";
+      document.getElementById("acc-x-handle").value = me?.x_handle || "";
+    }
+
     async function refreshSession() {
       const { data: { user } } = await supabase.auth.getUser();
       currentUser = user;
       if (user) {
+        authBox.classList.add("hidden");
         await fetchUsersMap([user.id]);
         const me = userMap.get(user.id);
         authBadge.textContent = user.email;
         myCountBadge.textContent = `実績 ${me?.completed_count ?? 0}`;
-        authStatus.textContent = "ログイン中";
-        btnLogout.classList.remove("hidden");
+        renderAccountUI(user, me);
         await loadMatches();
       } else {
+        authBox.classList.remove("hidden");
         authBadge.textContent = "未ログイン";
         myCountBadge.textContent = "実績 0";
         authStatus.textContent = "閲覧はログイン不要";
-        btnLogout.classList.add("hidden");
         chatBox.classList.add("hidden");
         matchesList.textContent = "ログインすると表示されます";
+        renderAccountUI(null, null);
         unsubscribeChat();
         switchTab("board");
       }
+    }
+
+    async function deletePost(postId) {
+      if (!currentUser) return alert("ログインしてください");
+      if (!confirm("この募集を削除しますか？")) return;
+
+      const { error } = await supabase
+        .from("posts")
+        .delete()
+        .eq("id", postId)
+        .eq("author_id", currentUser.id);
+
+      if (error) return alert("削除エラー: " + error.message);
+      await loadPosts();
+    }
+
+    async function savePostEdit(postId, cardEl) {
+      if (!currentUser) return alert("ログインしてください");
+      const payload = {
+        offer_group: cardEl.querySelector('[data-field="offer_group"]').value.trim(),
+        event_date: cardEl.querySelector('[data-field="event_date"]').value,
+        venue: cardEl.querySelector('[data-field="venue"]').value.trim(),
+        benefit_summary: cardEl.querySelector('[data-field="benefit_summary"]').value.trim(),
+        ticket_policy: cardEl.querySelector('[data-field="ticket_policy"]').value,
+      };
+      const { error } = await supabase
+        .from("posts")
+        .update(payload)
+        .eq("id", postId)
+        .eq("author_id", currentUser.id);
+
+      if (error) return alert("更新エラー: " + error.message);
+      await loadPosts();
     }
 
     async function loadPosts() {
@@ -488,31 +635,74 @@
         const count = author?.completed_count ?? 0;
         const handleText = author?.x_handle ? ` @${esc(author.x_handle)}` : "";
         const isOwner = currentUser && currentUser.id === p.author_id;
-        const btnHtml = !currentUser
+
+        const applyHtml = !currentUser
           ? `<span class="muted">応募するにはログイン</span>`
           : isOwner
             ? `<span class="badge">自分の募集</span>`
             : `<button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:7px 14px;">応募する</button>`;
+
+        const ownerActions = isOwner
+          ? `
+            <div class="row" style="margin-top:8px; max-width:240px;">
+              <button class="secondary" type="button" data-toggle-edit="${p.id}" style="padding:5px 10px; font-size:12.5px;">編集</button>
+              <button class="danger" type="button" data-delete-post="${p.id}" style="padding:5px 10px; font-size:12.5px;">削除</button>
+            </div>
+            <div class="edit-box hidden" data-edit-box="${p.id}">
+              <label>出す側</label>
+              <input data-field="offer_group" value="${esc(p.offer_group)}" />
+              <div class="row">
+                <div><label>開催日</label><input type="date" data-field="event_date" value="${esc(p.event_date)}" /></div>
+                <div><label>会場</label><input data-field="venue" value="${esc(p.venue)}" /></div>
+              </div>
+              <label>招待特典</label>
+              <input data-field="benefit_summary" value="${esc(p.benefit_summary)}" />
+              <label>チケット代</label>
+              <select data-field="ticket_policy">
+                <option value="negotiable" ${p.ticket_policy === "negotiable" ? "selected" : ""}>要相談</option>
+                <option value="self_pay" ${p.ticket_policy === "self_pay" ? "selected" : ""}>自己負担</option>
+                <option value="host_pay" ${p.ticket_policy === "host_pay" ? "selected" : ""}>招待側負担</option>
+              </select>
+              <div class="row" style="margin-top:8px;">
+                <button class="primary" type="button" data-save-edit="${p.id}">保存</button>
+                <button class="secondary" type="button" data-cancel-edit="${p.id}">閉じる</button>
+              </div>
+            </div>
+          `
+          : "";
 
         const titleText = p.want_group
           ? `${esc(p.offer_group)} ⇄ ${esc(p.want_group)}`
           : esc(p.offer_group);
 
         return `
-          <div class="item">
+          <div class="item" data-post-card="${p.id}">
             <div class="item-top">
               <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
               <span class="badge brand">交換実績 ${count}</span>
             </div>
             <div class="swap-text">${titleText}</div>
             <div class="meta">${esc(p.event_date)} / ${esc(p.venue)} / 特典: ${esc(p.benefit_summary)} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
-            <div>${btnHtml}</div>
+            <div>${applyHtml}</div>
+            ${ownerActions}
           </div>
         `;
       }).join("");
 
       postsList.querySelectorAll("[data-apply-post]").forEach(btn => {
         btn.onclick = () => applyToPost(btn.dataset.applyPost, btn.dataset.hostId);
+      });
+      postsList.querySelectorAll("[data-delete-post]").forEach(btn => {
+        btn.onclick = () => deletePost(btn.dataset.deletePost);
+      });
+      postsList.querySelectorAll("[data-toggle-edit]").forEach(btn => {
+        btn.onclick = () => btn.closest("[data-post-card]").querySelector("[data-edit-box]").classList.toggle("hidden");
+      });
+      postsList.querySelectorAll("[data-cancel-edit]").forEach(btn => {
+        btn.onclick = () => btn.closest("[data-post-card]").querySelector("[data-edit-box]").classList.add("hidden");
+      });
+      postsList.querySelectorAll("[data-save-edit]").forEach(btn => {
+        btn.onclick = () => savePostEdit(btn.dataset.saveEdit, btn.closest("[data-post-card]"));
       });
     }
 
@@ -528,25 +718,18 @@
         .maybeSingle();
 
       if (existing) {
-        switchTab("matches");
         await openMatch(existing.id);
         return;
       }
 
       const { data, error } = await supabase
         .from("matches")
-        .insert({
-          post_id: postId,
-          host_id: hostId,
-          guest_id: currentUser.id,
-          status: "negotiating"
-        })
+        .insert({ post_id: postId, host_id: hostId, guest_id: currentUser.id, status: "negotiating" })
         .select()
         .single();
 
       if (error) return alert("応募エラー: " + error.message);
       await loadMatches();
-      switchTab("matches");
       await openMatch(data.id);
     }
 
@@ -609,7 +792,7 @@
 
       if (error || !match) return alert("チャットを開けませんでした");
       activeMatch = match;
-      chatBox.classList.remove("hidden");
+      switchTab("chat");
 
       const partnerId = match.host_id === currentUser.id ? match.guest_id : match.host_id;
       await fetchUsersMap([partnerId]);
@@ -622,7 +805,6 @@
       renderAgreementUI(match);
       await loadMessages(match.id);
       subscribeMessages(match.id);
-      chatBox.scrollIntoView({ behavior: "smooth" });
     }
 
     function renderAgreementUI(match) {
@@ -636,14 +818,18 @@
         `合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 応募者 ${ag.guest_agreed ? "OK" : "未"}`;
       document.getElementById("complete-status").textContent =
         `完了申告：募集主 ${match.host_completed ? "済" : "未"} / 応募者 ${match.guest_completed ? "済" : "未"}`;
+      document.getElementById("cancel-status").textContent =
+        `キャンセル合意：募集主 ${ag.host_cancel_agreed ? "同意" : "未"} / 応募者 ${ag.guest_cancel_agreed ? "同意" : "未"}`;
     }
 
     async function saveAgreement(toggleMyAgreement = false) {
       if (!activeMatch || !currentUser) return;
+      if (activeMatch.status === "cancelled") return alert("キャンセル済みのマッチは更新できません");
       const isHost = activeMatch.host_id === currentUser.id;
       const prev = activeMatch.agreement || {};
 
       const nextAgreement = {
+        ...prev,
         payment_method: document.getElementById("agree-payment").value || null,
         meetup_place_time: document.getElementById("agree-meetup").value || null,
         cancel_policy: document.getElementById("agree-cancel").value || null,
@@ -673,6 +859,7 @@
 
     async function markCompleted() {
       if (!activeMatch || !currentUser) return;
+      if (activeMatch.status === "cancelled") return alert("キャンセル済みのマッチは完了できません");
       const isHost = activeMatch.host_id === currentUser.id;
       const hostCompleted = isHost ? true : activeMatch.host_completed;
       const guestCompleted = !isHost ? true : activeMatch.guest_completed;
@@ -680,12 +867,7 @@
 
       const { data, error } = await supabase
         .from("matches")
-        .update({
-          host_completed: hostCompleted,
-          guest_completed: guestCompleted,
-          status: nextStatus,
-          updated_at: new Date().toISOString()
-        })
+        .update({ host_completed: hostCompleted, guest_completed: guestCompleted, status: nextStatus, updated_at: new Date().toISOString() })
         .eq("id", activeMatch.id)
         .select()
         .single();
@@ -696,6 +878,33 @@
       renderAgreementUI(data);
       await refreshSession();
       await loadPosts();
+    }
+
+    async function toggleCancelAgreement() {
+      if (!activeMatch || !currentUser) return;
+      if (activeMatch.status === "completed") return alert("交換完了済みのマッチはキャンセルできません");
+
+      const isHost = activeMatch.host_id === currentUser.id;
+      const prev = activeMatch.agreement || {};
+      const nextAgreement = {
+        ...prev,
+        host_cancel_agreed: isHost ? !prev.host_cancel_agreed : Boolean(prev.host_cancel_agreed),
+        guest_cancel_agreed: !isHost ? !prev.guest_cancel_agreed : Boolean(prev.guest_cancel_agreed),
+      };
+      const nextStatus = (nextAgreement.host_cancel_agreed && nextAgreement.guest_cancel_agreed) ? "cancelled" : activeMatch.status;
+
+      const { data, error } = await supabase
+        .from("matches")
+        .update({ agreement: nextAgreement, status: nextStatus, updated_at: new Date().toISOString() })
+        .eq("id", activeMatch.id)
+        .select()
+        .single();
+
+      if (error) return alert("キャンセル同意エラー: " + error.message);
+      activeMatch = data;
+      document.getElementById("chat-status-badge").textContent = data.status;
+      renderAgreementUI(data);
+      await loadMatches();
     }
 
     async function loadMessages(matchId) {
@@ -735,29 +944,36 @@
       const body = input.value.trim();
       if (!body) return;
 
-      const { error } = await supabase.from("messages").insert({
-        match_id: activeMatch.id,
-        sender_id: currentUser.id,
-        body
-      });
+      const { error } = await supabase.from("messages").insert({ match_id: activeMatch.id, sender_id: currentUser.id, body });
       if (error) return alert("送信エラー: " + error.message);
       input.value = "";
       await loadMessages(activeMatch.id);
     }
-
-    document.getElementById("btn-signup").onclick = async () => {
-      const email = document.getElementById("email").value;
-      const password = document.getElementById("password").value;
-      const { error } = await supabase.auth.signUp({ email, password });
-      authStatus.textContent = error ? error.message : "登録完了（メール確認が必要な場合があります）";
-      await refreshSession();
-    };
 
     document.getElementById("btn-login").onclick = async () => {
       const email = document.getElementById("email").value;
       const password = document.getElementById("password").value;
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       authStatus.textContent = error ? error.message : "ログインしました";
+      await refreshSession();
+      await loadPosts();
+    };
+
+    document.getElementById("btn-save-profile").onclick = async () => {
+      if (!currentUser) return;
+      const accStatus = document.getElementById("acc-status");
+      const displayName = document.getElementById("acc-display-name").value.trim();
+      const xHandle = document.getElementById("acc-x-handle").value.replace(/^@/, "").trim();
+
+      accStatus.textContent = "保存中...";
+      const { error } = await supabase
+        .from("users")
+        .update({ display_name: displayName || null, x_handle: xHandle || null })
+        .eq("id", currentUser.id);
+
+      if (error) return (accStatus.textContent = "保存エラー: " + error.message);
+      accStatus.textContent = "プロフィールを保存しました";
+      userMap.delete(currentUser.id);
       await refreshSession();
       await loadPosts();
     };
@@ -788,10 +1004,9 @@
     document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
     document.getElementById("btn-toggle-agree").onclick = () => saveAgreement(true);
     document.getElementById("btn-complete").onclick = markCompleted;
+    document.getElementById("btn-toggle-cancel").onclick = toggleCancelAgreement;
     document.getElementById("btn-send").onclick = sendMessage;
-    document.getElementById("chat-input").onkeydown = (e) => {
-      if (e.key === "Enter") sendMessage();
-    };
+    document.getElementById("chat-input").onkeydown = (e) => { if (e.key === "Enter") sendMessage(); };
     document.getElementById("btn-reload-posts").onclick = loadPosts;
     document.getElementById("btn-reload-matches").onclick = loadMatches;
 
