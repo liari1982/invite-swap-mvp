@@ -383,8 +383,6 @@
     .match-live-line{font-size:14.5px;font-weight:900;line-height:1.45;word-break:break-word}
     .match-live-line .live-date{color:var(--red-deep);white-space:nowrap}
     .match-swap-mark{color:var(--muted);font-weight:900;margin-right:2px}
-    .role-tag{display:inline-block;font-size:10.5px;font-weight:800;color:var(--muted);background:#f4f1ef;padding:1px 5px;margin-right:6px;vertical-align:1px;white-space:nowrap}
-    .role-tag.host{color:#8c2f36;background:#fdf3f2}
     .match-sub{font-size:12.5px;color:var(--muted);line-height:1.5;word-break:break-word;margin-top:1px}
     .match-side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
     .match-status{font-size:11px;font-weight:900;padding:2px 7px;border:1px solid var(--line);color:var(--muted);background:#fff;white-space:nowrap}
@@ -409,7 +407,14 @@
     .match-tool-head .tool-venue{font-size:12.5px;color:var(--muted)}
     .match-tool-head .badge{margin-left:auto}
     .match-tool-card textarea{margin-top:8px}
-    /* 合意カード: 新しい申請をマッチタブ最上部でその場で合意できる */
+    /* マッチタブ内の切り替え: 招待するライブ／招待されるライブ */
+    .match-role-tabs{display:flex;border-bottom:2px solid #d8d0cb;margin:2px 0 14px}
+    .match-role-tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:none;box-shadow:none;padding:11px 4px 9px;font-size:14.5px;font-weight:700;color:var(--muted);cursor:pointer}
+    .match-role-tabs button.active{color:var(--red-deep);font-weight:900;box-shadow:inset 0 -3px 0 var(--red)}
+    .role-tab-badge{display:inline-block;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;font-weight:900;line-height:1.5;text-align:center}
+    .role-tab-badge.hidden{display:none}
+    .match-empty{padding:18px 2px 8px;font-size:13.5px;line-height:1.7;color:var(--muted)}
+    /* 合意カード: 新しい申請を「招待するライブ」タブ最上部でその場で合意できる */
     .agree-cards{margin:0 0 14px}
     .agree-cards-head{display:flex;align-items:baseline;gap:8px;font-size:13.5px;font-weight:900;color:var(--red-deep);margin-bottom:8px}
     .agree-cards-head .count{font-size:12px;color:var(--muted)}
@@ -599,6 +604,10 @@
           <h2 class="panel-title">自分のマッチ一覧</h2>
           <button class="secondary" id="btn-reload-matches" type="button" style="width:auto; padding:6px 12px;">更新</button>
         </div>
+        <div class="match-role-tabs" role="tablist" aria-label="招待するライブと招待されるライブの切り替え">
+          <button type="button" role="tab" data-match-role="host" aria-selected="true">招待するライブ<span class="role-tab-badge hidden" id="match-role-badge-host"></span></button>
+          <button type="button" role="tab" data-match-role="guest" aria-selected="false">招待されるライブ<span class="role-tab-badge hidden" id="match-role-badge-guest"></span></button>
+        </div>
         <div id="agree-cards"></div>
         <div id="matches-list" class="muted">ログインすると表示されます</div>
       </div>
@@ -773,6 +782,31 @@
     let badgeChannel = null;
     const unreadByMatch = new Map();
     const newApplicationIds = new Set();
+    // マッチタブ内の切り替え（招待するライブ／招待されるライブ）。
+    // matchRoleTab が null の間は初期表示が未決定。合意すべき申請があれば
+    // 「招待するライブ」を開き、それ以外は前回選んだタブ（端末内保存）。
+    let matchRoleTab = null;
+    let matchRoleUserId = null;
+    let matchListState = null; // loadMatches が作った行データ（切り替え時の再描画用）
+    function savedMatchRole() {
+      try {
+        const v = localStorage.getItem(`wakuchen-match-role-${currentUser?.id || "anon"}`);
+        return (v === "host" || v === "guest") ? v : null;
+      } catch { return null; }
+    }
+    function effectiveMatchRole() {
+      return matchRoleTab || savedMatchRole() || "host";
+    }
+    function rememberMatchRole(role) {
+      matchRoleTab = role;
+      try { localStorage.setItem(`wakuchen-match-role-${currentUser?.id || "anon"}`, role); } catch {}
+    }
+    function setMatchRole(role) {
+      rememberMatchRole(role);
+      renderMatchList();
+      renderBroadcast();
+      renderBulkReview();
+    }
     let allPosts = [];
     let allMatches = [];
     let activeCategory = "all";
@@ -881,6 +915,9 @@
 
     document.querySelectorAll(".nav-btn").forEach(btn => {
       btn.onclick = () => switchTab(btn.dataset.tab);
+    });
+    document.querySelectorAll("[data-match-role]").forEach(btn => {
+      btn.onclick = () => setMatchRole(btn.dataset.matchRole);
     });
 
     document.getElementById("btn-header-account").onclick = () => {
@@ -1065,6 +1102,9 @@
         allMatches = [];
         unreadByMatch.clear();
         newApplicationIds.clear();
+        matchRoleTab = null;
+        matchRoleUserId = null;
+        matchListState = null;
         renderNavBadge();
         switchTab("board");
       }
@@ -1656,6 +1696,7 @@
         if (exchangePostId && !existing.agreement?.exchange_post_id && !existing.exchange_post_id) {
           alert("すでにこの募集へ申請済みです。");
         }
+        rememberMatchRole("guest");
         switchTab("matches");
         await openMatch(existing.id);
         return;
@@ -1703,6 +1744,7 @@
         if (reviveError || !revived) {
           return alert("再申請できませんでした: " + (reviveError?.message || "状態が変わっています"));
         }
+        rememberMatchRole("guest");
         await loadMatches();
         switchTab("matches");
         await openMatch(revived.id);
@@ -1728,6 +1770,7 @@
       }
 
       if (error) return alert("申請手続きエラー: " + error.message);
+      rememberMatchRole("guest");
       await loadMatches();
       switchTab("matches");
       await openMatch(data.id);
@@ -1781,8 +1824,23 @@
       return [activeMatch?.id, activePairMatch?.id].filter(Boolean);
     }
 
+    // 初期表示タブの決定。マッチタブを最初に開いたときに1回だけ決める。
+    // 合意すべき申請があれば「招待するライブ」、それ以外は前回選んだタブ。
+    // 申請があるために開いた場合は保存済みの選択を上書きしない。
+    function decideInitialMatchRole(agreeCount) {
+      if (matchRoleTab) return;
+      const matchesVisible = !document.getElementById("tab-matches").classList.contains("hidden");
+      if (!matchesVisible) return;
+      matchRoleTab = agreeCount > 0 ? "host" : effectiveMatchRole();
+    }
+
     async function loadMatches() {
       if (!currentUser) return;
+      if (matchRoleUserId !== currentUser.id) {
+        matchRoleUserId = currentUser.id;
+        matchRoleTab = null;
+        matchListState = null;
+      }
       const { data: matches, error } = await supabase
         .from("matches")
         .select("*")
@@ -1800,8 +1858,9 @@
         await refreshBadges();
         renderBroadcast();
         renderBulkReview();
-        document.getElementById("agree-cards").innerHTML = "";
-        matchesList.textContent = "まだマッチはありません。募集一覧から「交換申請」か「招待を受ける」を選んでください。";
+        matchListState = { waitingRows: [], agreedRows: [], endedRows: [], agreeCards: [] };
+        decideInitialMatchRole(0);
+        renderMatchList();
         return;
       }
 
@@ -1879,13 +1938,11 @@
         else if (st === "agreed") statusHtml = `<span class="match-status agreed">合意済み</span>`;
         else statusHtml = `<span class="match-status done">${esc(statusLabel[st] || st)}</span>`;
 
-        const roleTagOf = (isHost) => isHost
-          ? `<span class="role-tag host">招待する</span>`
-          : `<span class="role-tag">招待される</span>`;
         const partnerLine = `相手 ${esc(publicName(partner, "相手"))}${handleTextOf(partner)}・実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}`;
 
         // ライブ1件分の行。datePostが左の日程欄、mainHtmlが本文。
-        const makeRow = ({ datePost, mainHtml, sortDate, showBadges, withdrawId }) => ({
+        // side は切り替えタブのどちらに出すか（host=招待するライブ / guest=招待されるライブ）。
+        const makeRow = ({ datePost, mainHtml, sortDate, showBadges, withdrawId, side }) => ({
           html: `
           <div class="match-row${needsAction ? " needs-action" : ""}${isOpen ? " is-open" : ""}${ended ? " ended" : ""}"
                data-open-match="${m.id}" role="button" tabindex="0"
@@ -1906,10 +1963,10 @@
               <span class="match-chevron" aria-hidden="true">›</span>
             </div>
           </div>`,
-          group, sortDate, needsAction, unread, isNew, groupKey: m.id,
+          group, sortDate, needsAction, unread, isNew, showBadges, side, groupKey: m.id,
         });
-        const liveMain = (livePost, isHost) => `
-              <div class="match-title">${roleTagOf(isHost)}${esc(livePost?.offer_group || "ライブ招待")}</div>
+        const liveMain = (livePost) => `
+              <div class="match-title">${esc(livePost?.offer_group || "ライブ招待")}</div>
               <div class="match-sub">${esc(livePost?.venue || "会場未定")}・${partnerLine}</div>`;
 
         // 成立した交換（合意済み／終了でペアあり）は両ライブを1行ずつ出す
@@ -1921,46 +1978,54 @@
           const earliest = Math.min(...lives.map(l => dateOf(l.livePost) ?? Number.MAX_SAFE_INTEGER));
           return lives.map(({ livePost, isHost }) => makeRow({
             datePost: livePost,
-            mainHtml: liveMain(livePost, isHost),
+            mainHtml: liveMain(livePost),
             sortDate: dateOf(livePost) ?? Number.MAX_SAFE_INTEGER,
             showBadges: (dateOf(livePost) ?? Number.MAX_SAFE_INTEGER) === earliest,
             withdrawId: null,
+            side: isHost ? "host" : "guest",
           }));
         }
 
         // 合意前の交換申請（と成立前にキャンセルされた交換）は申請1件として両ライブを表示
         if (isExchange && exchangePost) {
-          const pairIsHost = pair ? pair.host_id === currentUser.id : m.host_id !== currentUser.id;
+          const iAmHost = m.host_id === currentUser.id;
           const venues = [post?.venue, exchangePost?.venue].filter(Boolean);
           const dates = [dateOf(post), dateOf(exchangePost)].filter(v => v !== null);
+          const swapNote = group === "waiting"
+            ? (iAmHost ? "⇄のライブに招待されます" : "⇄のライブを提示して交換申請中")
+            : "交換申請（⇄のライブ）";
           return [makeRow({
             datePost: post,
             mainHtml: `
-              <div class="match-live-line">${roleTagOf(m.host_id === currentUser.id)}<span class="live-date">${esc(postDateText(post))}</span> ${esc(post?.offer_group || "ライブ招待")}</div>
-              <div class="match-live-line"><span class="match-swap-mark">⇄</span>${roleTagOf(pairIsHost)}<span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
-              <div class="match-sub">${venues.length ? esc([...new Set(venues)].join(" / ")) + "・" : ""}${partnerLine}</div>`,
+              <div class="match-live-line"><span class="live-date">${esc(postDateText(post))}</span> ${esc(post?.offer_group || "ライブ招待")}</div>
+              <div class="match-live-line"><span class="match-swap-mark">⇄</span><span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
+              <div class="match-sub">${venues.length ? esc([...new Set(venues)].join(" / ")) + "・" : ""}${partnerLine}</div>
+              <div class="match-sub">${swapNote}</div>`,
             sortDate: dates.length ? Math.min(...dates) : Number.MAX_SAFE_INTEGER,
             showBadges: true,
             withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
+            side: iAmHost ? "host" : "guest",
           })];
         }
         if (isExchange) {
           return [makeRow({
             datePost: post,
             mainHtml: `
-              <div class="match-title">${roleTagOf(m.host_id === currentUser.id)}${esc(post?.offer_group || "ライブ招待")}</div>
+              <div class="match-title">${esc(post?.offer_group || "ライブ招待")}</div>
               <div class="match-sub">交換：相手の募集情報は合意画面で確認できます・${partnerLine}</div>`,
             sortDate: dateOf(post) ?? Number.MAX_SAFE_INTEGER,
             showBadges: true,
             withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
+            side: m.host_id === currentUser.id ? "host" : "guest",
           })];
         }
         return [makeRow({
           datePost: post,
-          mainHtml: liveMain(post, m.host_id === currentUser.id),
+          mainHtml: liveMain(post),
           sortDate: dateOf(post) ?? Number.MAX_SAFE_INTEGER,
           showBadges: true,
           withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
+          side: m.host_id === currentUser.id ? "host" : "guest",
         })];
       });
 
@@ -1977,17 +2042,58 @@
       });
       const endedRows = rows.filter(r => r.group === "ended")
         .sort((a, b) => b.sortDate - a.sortDate);
-      // 要対応の件数はライブ行数ではなく約束（ペア）単位で数える
-      const needCountOf = (list) => new Set(list.filter(r => r.needsAction).map(r => r.groupKey)).size;
-
-      const groupHead = (label, list, needCount) => list.length ? `
-        <div class="match-group-head">${label}<span class="count">${list.length}件</span>${needCount ? `<span class="need">要対応 ${needCount}件</span>` : ""}</div>
-        ${list.map(r => r.html).join("")}` : "";
-      // 合意カード: 自分が募集主で合意すべき申請を最上部に出し、その場で合意できる。
-      // 複数件は新しい申請から順に全部並べ、処理した分は再描画で消える。
-      const agreeCardsEl = document.getElementById("agree-cards");
       const sortedCards = agreeCards.slice().sort((a, b) =>
         String(b.m.created_at || "").localeCompare(String(a.m.created_at || "")));
+      matchListState = { waitingRows, agreedRows, endedRows, agreeCards: sortedCards };
+      decideInitialMatchRole(sortedCards.length);
+      renderMatchList();
+    }
+
+    // マッチ一覧の描画。切り替えタブ（招待する／招待される）で絞って出す。
+    // 合意カードは「招待するライブ」タブの上部だけ。一斉メッセージ・一括評価も
+    // 募集主の機能なので「招待するライブ」タブの下だけに出す。
+    function renderMatchList() {
+      const role = effectiveMatchRole();
+      const state = matchListState;
+      const allRows = state
+        ? [...state.waitingRows, ...state.agreedRows, ...state.endedRows] : [];
+
+      // 切り替えタブの見た目とバッジ。
+      // バッジの数は「そのタブで見るべきもの」= 要対応の約束数＋未読数。
+      // 未読はバッジが出る行（ペアのうち日程が早い行）のタブにだけ数え、
+      // 同じ会話を両タブで二重に数えない。新しい申込は要対応に含まれる。
+      document.querySelectorAll("[data-match-role]").forEach(btn => {
+        const active = btn.dataset.matchRole === role;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      for (const side of ["host", "guest"]) {
+        const attention = new Set(allRows
+          .filter(r => r.side === side && r.needsAction).map(r => r.groupKey)).size;
+        const unread = allRows
+          .filter(r => r.side === side && r.showBadges)
+          .reduce((sum, r) => sum + (r.unread || 0), 0);
+        const badge = document.getElementById(`match-role-badge-${side}`);
+        const total = attention + unread;
+        badge.textContent = total > 99 ? "99+" : String(total);
+        badge.classList.toggle("hidden", total === 0);
+        badge.title = [attention ? `要対応 ${attention}件` : "", unread ? `未読 ${unread}件` : ""]
+          .filter(Boolean).join("・");
+      }
+
+      // 一斉メッセージ・一括評価は「招待するライブ」タブだけ
+      for (const id of ["broadcast-box", "bulk-review-box"]) {
+        const box = document.getElementById(id);
+        box.classList.toggle("hidden", role !== "host" || box.dataset.hasContent !== "1");
+      }
+
+      const agreeCardsEl = document.getElementById("agree-cards");
+      if (!state) { agreeCardsEl.innerHTML = ""; return; }
+
+      // 合意カード: 自分が募集主で合意すべき申請を「招待するライブ」タブの
+      // 上部に出し、その場で合意できる。複数件は新しい申請から順に全部並べ、
+      // 処理した分は再描画で消える。
+      const sortedCards = role === "host" ? state.agreeCards : [];
       agreeCardsEl.innerHTML = sortedCards.length ? `
         <div class="agree-cards">
           <div class="agree-cards-head">合意してください${sortedCards.length > 1 ? `<span class="count">${sortedCards.length}件の申請</span>` : ""}</div>
@@ -2017,7 +2123,16 @@
         btn.onclick = () => openMatch(btn.dataset.detailMatch);
       });
 
-      matchesList.innerHTML =
+      const waitingRows = state.waitingRows.filter(r => r.side === role);
+      const agreedRows = state.agreedRows.filter(r => r.side === role);
+      const endedRows = state.endedRows.filter(r => r.side === role);
+      // 要対応の件数はライブ行数ではなく約束（ペア）単位で数える
+      const needCountOf = (list) => new Set(list.filter(r => r.needsAction).map(r => r.groupKey)).size;
+      const groupHead = (label, list, needCount) => list.length ? `
+        <div class="match-group-head">${label}<span class="count">${list.length}件</span>${needCount ? `<span class="need">要対応 ${needCount}件</span>` : ""}</div>
+        ${list.map(r => r.html).join("")}` : "";
+
+      const listHtml =
         groupHead("合意待ち", waitingRows, needCountOf(waitingRows))
         + groupHead("合意済み", agreedRows, needCountOf(agreedRows))
         + (endedRows.length ? `
@@ -2025,6 +2140,9 @@
           <summary>キャンセル済み・終了<span class="count">${endedRows.length}件</span><span class="toggle">表示する</span></summary>
           ${endedRows.map(r => r.html).join("")}
         </details>` : "");
+      matchesList.innerHTML = listHtml || (role === "host"
+        ? `<div class="match-empty">招待するライブはまだありません。募集を出すと、申請がここに届きます。</div>`
+        : `<div class="match-empty">招待されるライブはまだありません。募集一覧から「交換申請」か「招待を受ける」を選んでください。</div>`);
 
       matchesList.querySelectorAll("[data-open-match]").forEach(row => {
         row.onclick = () => openMatch(row.dataset.openMatch);
@@ -2578,6 +2696,7 @@
       const box = document.getElementById("broadcast-box");
       const list = document.getElementById("broadcast-list");
       const groups = broadcastGroups();
+      box.dataset.hasContent = (currentUser && groups.size > 0) ? "1" : "";
       if (!currentUser || groups.size === 0) {
         box.classList.add("hidden");
         list.innerHTML = "";
@@ -2587,7 +2706,7 @@
       const drafts = new Map();
       list.querySelectorAll("[data-broadcast-input]").forEach(el => drafts.set(el.dataset.broadcastInput, el.value));
 
-      box.classList.remove("hidden");
+      box.classList.toggle("hidden", effectiveMatchRole() !== "host");
       list.innerHTML = [...groups.entries()].map(([postId, ms]) => {
         const post = postMap.get(postId);
         return `
@@ -2710,6 +2829,7 @@
       const box = document.getElementById("bulk-review-box");
       const list = document.getElementById("bulk-review-list");
       const groups = bulkReviewGroups();
+      box.dataset.hasContent = (currentUser && groups.size > 0) ? "1" : "";
       if (!currentUser || groups.size === 0) {
         box.classList.add("hidden");
         list.innerHTML = "";
@@ -2719,7 +2839,7 @@
       const checkedState = new Map();
       list.querySelectorAll("[data-bulk-target]").forEach(el => checkedState.set(el.value, el.checked));
 
-      box.classList.remove("hidden");
+      box.classList.toggle("hidden", effectiveMatchRole() !== "host");
       list.innerHTML = [...groups.entries()].map(([postId, ms]) => {
         const post = postMap.get(postId);
         const targets = ms.map(m => {
