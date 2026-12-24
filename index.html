@@ -94,8 +94,9 @@
     .target-summary{background:linear-gradient(120deg,#f9efec,#faefec);border:1px solid #ecd9d5;border-radius:12px;padding:11px 13px;font-size:13px;margin:10px 0 4px}
     .check-row{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13.5px;font-weight:700;color:var(--ink)}
     .check-row input{width:20px;height:20px;accent-color:var(--red);margin:0;flex-shrink:0}
-    .chat-lock{border:1.5px dashed #e0c2bd;border-radius:16px;padding:22px 16px;text-align:center;background:#fdfaf8;color:var(--muted);font-size:13.5px;margin-bottom:10px}
-    .chat-log{height:300px;overflow-y:auto;border:1.5px solid var(--line);border-radius:16px;padding:14px;background:#fbf8f6;margin-bottom:10px;display:flex;flex-direction:column}
+    .chat-lock{padding:2px 0 8px;color:var(--muted);font-size:11.5px;margin-bottom:6px}
+    .chat-log{max-height:300px;min-height:44px;overflow-y:auto;border:1px solid var(--line);border-radius:4px;padding:10px;background:#fff;margin-bottom:8px;display:flex;flex-direction:column}
+    .chat-empty{font-size:11.5px;color:var(--muted)}
     .msg{padding:9px 13px;border-radius:16px 16px 16px 5px;margin-bottom:9px;background:#fff;border:1px solid var(--line);font-size:14px;max-width:88%;align-self:flex-start;word-break:break-word}
     .msg.mine{background:linear-gradient(120deg,#a63d40,#b23a48);border:none;color:#fff;border-radius:16px 16px 5px 16px;align-self:flex-end}
     .msg.mine .msg-meta{color:#f0e0dc}
@@ -182,7 +183,7 @@
     .item-actions{border-top:none;padding-top:10px}
     .item-actions button{border-radius:4px}
     .post-img{border-radius:4px}
-    .edit-box,.agree-box,.chat-lock,.chat-log,.kv,.target-summary{border-radius:4px;background:#fff;box-shadow:none}
+    .edit-box,.agree-box,.chat-log,.kv,.target-summary{border-radius:4px;background:#fff;box-shadow:none}
     .msg{border-radius:4px}
     .msg.mine{background:var(--red);border-radius:4px}
     .notice{padding:12px 0;margin:0;border-bottom:1px solid var(--line)}
@@ -426,14 +427,14 @@
               <button class="primary" id="btn-toggle-agree" type="button">合意する</button>
             </div>
             <div class="muted" id="agree-status" style="margin-top:8px;"></div>
+            <div class="agree-note" id="agree-flow-note"></div>
             <div class="agree-note" id="agree-permission-note"></div>
 
           </div>
 
           <div>
             <div class="chat-lock" id="chat-lock">
-              双方が合意するとメッセージができるようになります。<br />
-              左の「合意画面」で条件・メモを確認し、「合意する」を押してください。
+              条件・メモを保存し、双方が合意するとメッセージできます。
             </div>
             <div id="chat-area" class="hidden">
               <div id="chat-log" class="chat-log"></div>
@@ -920,6 +921,8 @@
       const targetPost = postMap.get(postId);
       const initialAgreement = {
         exchange_request: targetPost?.memo ? `募集メモ：${targetPost.memo}` : null,
+        host_saved: false,
+        guest_saved: false,
         host_agreed: false,
         guest_agreed: false,
         host_cancel_agreed: false,
@@ -1057,6 +1060,66 @@
       chatBox.scrollIntoView({ behavior: "smooth" });
     }
 
+    // 合意フロー: まず「条件・メモを保存」し、双方が保存済みになってから合意できる。
+    // 保存しただけでは合意にならない。保存後に編集したら未保存扱いで合意できない。
+    function agreementFieldValues(isHost, prev) {
+      return {
+        exchange_request: isHost ? (prev.exchange_request ?? null) : (document.getElementById("agree-request").value.trim() || null),
+        payment_method: document.getElementById("agree-payment").value.trim() || null,
+        meetup_place_time: isHost ? (document.getElementById("agree-meetup").value.trim() || null) : (prev.meetup_place_time ?? null),
+        cancel_policy: isHost ? (document.getElementById("agree-cancel").value.trim() || null) : (prev.cancel_policy ?? null),
+        newbie_rule_checked: document.getElementById("agree-newbie").checked,
+      };
+    }
+
+    function agreementContentChanged(prev, next) {
+      return ["exchange_request", "payment_method", "meetup_place_time", "cancel_policy"]
+        .some(k => (prev[k] ?? null) !== (next[k] ?? null))
+        || Boolean(prev.newbie_rule_checked) !== Boolean(next.newbie_rule_checked);
+    }
+
+    function updateAgreeButtonState(match = activeMatch) {
+      if (!match || !currentUser) return;
+      const ag = match.agreement || {};
+      const isHost = match.host_id === currentUser.id;
+      const iAgreed = isHost ? Boolean(ag.host_agreed) : Boolean(ag.guest_agreed);
+      const mySaved = isHost ? Boolean(ag.host_saved) : Boolean(ag.guest_saved);
+      const partnerSaved = isHost ? Boolean(ag.guest_saved) : Boolean(ag.host_saved);
+      const bothAgreed = Boolean(ag.host_agreed) && Boolean(ag.guest_agreed);
+      const locked = match.status === "completed" || match.status === "cancelled" || bothAgreed;
+      const dirty = !locked && agreementContentChanged(ag, agreementFieldValues(isHost, ag));
+
+      const toggleBtn = document.getElementById("btn-toggle-agree");
+      const saveBtn = document.getElementById("btn-save-agree");
+      const flowNote = document.getElementById("agree-flow-note");
+      toggleBtn.textContent = bothAgreed ? "双方合意済み" : (iAgreed ? "合意を解除する" : "合意する");
+      toggleBtn.className = iAgreed ? "secondary" : "primary";
+      saveBtn.disabled = locked || (mySaved && !dirty);
+      saveBtn.textContent = mySaved && !dirty ? "保存済み" : "条件・メモを保存";
+
+      if (bothAgreed) {
+        toggleBtn.disabled = true;
+        flowNote.textContent = "";
+      } else if (locked) {
+        toggleBtn.disabled = true;
+        flowNote.textContent = "";
+      } else if (dirty) {
+        toggleBtn.disabled = true;
+        flowNote.textContent = "保存していない変更があります。先に「条件・メモを保存」を押してください。";
+      } else if (!mySaved) {
+        toggleBtn.disabled = true;
+        flowNote.textContent = "まず自分の条件・メモを保存してください。保存しただけでは合意にはなりません。";
+      } else if (!partnerSaved && !iAgreed) {
+        toggleBtn.disabled = true;
+        flowNote.textContent = "相手がまだ条件・メモを保存していません。相手の保存後に合意できます。";
+      } else {
+        toggleBtn.disabled = false;
+        flowNote.textContent = iAgreed
+          ? "相手の合意待ちです。条件を変更して保存すると合意はリセットされます。"
+          : "双方とも保存済みです。内容を確認して合意できます。";
+      }
+    }
+
     function renderAgreementUI(match) {
       const ag = match.agreement || {};
       const isHost = currentUser && match.host_id === currentUser.id;
@@ -1085,17 +1148,12 @@
       document.getElementById("agree-payment").readOnly = agreementLocked;
       document.getElementById("agree-newbie").disabled = agreementLocked;
 
-      const toggleBtn = document.getElementById("btn-toggle-agree");
-      toggleBtn.disabled = agreementLocked;
-      toggleBtn.textContent = bothAgreed ? "双方合意済み" : (iAgreed ? "合意を解除する" : "合意する");
-      toggleBtn.className = iAgreed ? "secondary" : "primary";
-
-      document.getElementById("btn-save-agree").disabled = agreementLocked;
       document.getElementById("agree-permission-note").textContent = bothAgreed
         ? "双方が合意済みのため、合意画面の内容は変更できません。"
         : (isHost
           ? "あなたは招待する側です。集合場所・時間とキャンセル連絡ルールを記入できます。交換条件は相手（招待される側）が記入します。"
           : "あなたは招待される側です。交換条件を記入できます。集合場所・時間とキャンセル連絡ルールは相手（招待する側）が記入します。");
+      updateAgreeButtonState(match);
 
       const myReview = isHost ? ag.host_review : ag.guest_review;
       const partnerReview = isHost ? ag.guest_review : ag.host_review;
@@ -1139,7 +1197,7 @@
 
       const reasonText = ag.cancel_reason ? ` / 理由：${ag.cancel_reason}` : "";
       document.getElementById("agree-status").textContent =
-        `合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 参加者 ${ag.guest_agreed ? "OK" : "未"}`;
+        `保存：募集主 ${ag.host_saved ? "保存済" : "未保存"} / 参加者 ${ag.guest_saved ? "保存済" : "未保存"}　合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 参加者 ${ag.guest_agreed ? "OK" : "未"}`;
       document.getElementById("cancel-status").textContent =
         `キャンセル：募集主 ${ag.host_cancel_agreed ? "申請/承認済" : "未"} / 参加者 ${ag.guest_cancel_agreed ? "申請/承認済" : "未"}${reasonText}`;
     }
@@ -1153,17 +1211,42 @@
         return alert("双方が合意済みのため、合意画面の内容は変更できません");
       }
 
-      // 自分が記入できる項目だけを画面から取り、相手の項目は保存済みの値を維持する
-      const nextAgreement = {
-        ...prev,
-        exchange_request: isHost ? (prev.exchange_request ?? null) : (document.getElementById("agree-request").value.trim() || null),
-        payment_method: document.getElementById("agree-payment").value.trim() || null,
-        meetup_place_time: isHost ? (document.getElementById("agree-meetup").value.trim() || null) : (prev.meetup_place_time ?? null),
-        cancel_policy: isHost ? (document.getElementById("agree-cancel").value.trim() || null) : (prev.cancel_policy ?? null),
-        newbie_rule_checked: document.getElementById("agree-newbie").checked,
-        host_agreed: isHost && toggleMyAgreement ? !prev.host_agreed : Boolean(prev.host_agreed),
-        guest_agreed: !isHost && toggleMyAgreement ? !prev.guest_agreed : Boolean(prev.guest_agreed),
-      };
+      const mySaved = isHost ? Boolean(prev.host_saved) : Boolean(prev.guest_saved);
+      const partnerSaved = isHost ? Boolean(prev.guest_saved) : Boolean(prev.host_saved);
+      const iAgreed = isHost ? Boolean(prev.host_agreed) : Boolean(prev.guest_agreed);
+      const fieldValues = agreementFieldValues(isHost, prev);
+      const dirty = agreementContentChanged(prev, fieldValues);
+
+      let nextAgreement;
+      if (toggleMyAgreement) {
+        // 合意は保存とは別操作。双方が保存済みで、未保存の変更がないときだけ押せる
+        // (合意の解除だけは相手の保存状態によらず可能)。
+        if (!iAgreed) {
+          if (dirty || !mySaved) return alert("先に「条件・メモを保存」を押してください");
+          if (!partnerSaved) return alert("相手がまだ条件・メモを保存していません。相手の保存後に合意できます");
+        } else if (dirty) {
+          return alert("保存していない変更があります。先に「条件・メモを保存」を押してください");
+        }
+        nextAgreement = {
+          ...prev,
+          host_saved: Boolean(prev.host_saved),
+          guest_saved: Boolean(prev.guest_saved),
+          host_agreed: isHost ? !iAgreed : Boolean(prev.host_agreed),
+          guest_agreed: !isHost ? !iAgreed : Boolean(prev.guest_agreed),
+        };
+      } else {
+        // 保存だけでは合意にならない。内容を変更して保存した場合は、
+        // 古い条件への合意が残らないよう双方の合意をリセットする。
+        const resetAgreed = dirty && (prev.host_agreed || prev.guest_agreed);
+        nextAgreement = {
+          ...prev,
+          ...fieldValues,
+          host_saved: isHost ? true : Boolean(prev.host_saved),
+          guest_saved: !isHost ? true : Boolean(prev.guest_saved),
+          host_agreed: resetAgreed ? false : Boolean(prev.host_agreed),
+          guest_agreed: resetAgreed ? false : Boolean(prev.guest_agreed),
+        };
+      }
 
       const nextStatus =
         activeMatch.status === "completed"
@@ -1320,7 +1403,7 @@
             <div>${esc(m.body)}</div>
           </div>
         `;
-      }).join("") || `<div class="muted">合意が完了しました。メッセージを送れます。</div>`;
+      }).join("") || `<div class="chat-empty">メッセージはまだありません</div>`;
       chatLog.scrollTop = chatLog.scrollHeight;
     }
 
@@ -1571,6 +1654,10 @@
       document.querySelectorAll("[data-category]").forEach(c => c.classList.toggle("active", c.dataset.category === "all"));
       renderPosts();
     };
+    ["agree-request", "agree-payment", "agree-meetup", "agree-cancel"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => updateAgreeButtonState());
+    });
+    document.getElementById("agree-newbie").addEventListener("change", () => updateAgreeButtonState());
     document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
     document.getElementById("btn-toggle-agree").onclick = () => saveAgreement(true);
     document.getElementById("btn-submit-review").onclick = submitReview;
