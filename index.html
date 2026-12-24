@@ -303,6 +303,10 @@
     .agree-box label{margin:16px 0 6px}
     .agree-box .check-row{margin:16px 0}
     .agree-note:empty{display:none}
+    .agree-slot{margin-top:14px}
+    .agree-slot-label{font-size:12px;font-weight:900;color:var(--red-deep);margin-bottom:2px}
+    .agree-slot .target-summary{margin-top:4px}
+    #btn-toggle-agree{width:100%;margin-top:16px;padding:13px;font-size:15px}
     .chat-lock{padding:0 0 10px;margin-bottom:8px}
     .chat-log{margin-bottom:10px}
     .site-footer{max-width:980px;margin:0 auto;padding:14px 12px 18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);text-align:center;line-height:1.9}
@@ -408,7 +412,7 @@
       </div>
     </section>
 <div class="notice">
-      チケット転売・決済仲介は行いません。自分の招待枠と交換する「交換申請」と、交換なしで参加する「招待を受ける」の2つの形があります。双方の合意が完了するとメッセージができるようになります。実績は、当日の評価で良い・普通を受けると加算されます。
+      チケット転売・決済仲介は行いません。自分の招待枠と交換する「交換申請」と、交換なしで参加する「招待を受ける」の2つの形があります。募集主が合意するとメッセージができるようになります。実績は、当日の評価で良い・普通を受けると加算されます。
     </div>
 
     <section class="panel" id="auth-box">
@@ -535,34 +539,15 @@
         </div>
         <div class="chat-grid">
           <div class="agree-box">
-            <strong style="font-size:14px;">合意画面（条件・メモ）</strong>
-            <div class="target-summary" id="target-post-summary">対象ライブ情報：-</div>
-
-            <label>交換条件（招待される側のみ記入可）</label>
-            <textarea id="agree-request" placeholder="例：代わりに〇/〇の△△ワンマン招待に来てください。集合は17:30予定。"></textarea>
-
-            <label>精算方法</label>
-            <input id="agree-payment" placeholder="例：PayPay / 現地手渡し / 招待側負担" />
-            <label>集合場所・時間（招待する側のみ記入可）</label>
-            <input id="agree-meetup" placeholder="例：17:30 上手扉前" />
-            <label>キャンセル連絡ルール（招待する側のみ記入可）</label>
-            <input id="agree-cancel" placeholder="例：前日22時まで連絡" />
-            <label class="check-row">
-              <input id="agree-newbie" type="checkbox" />
-              新規レギュレーションを確認済み
-            </label>
-            <div class="row">
-              <button class="secondary" id="btn-save-agree" type="button">条件・メモを保存</button>
-              <button class="primary" id="btn-toggle-agree" type="button">合意する</button>
-            </div>
+            <strong style="font-size:14px;">合意画面</strong>
+            <div id="target-post-summary"></div>
+            <button class="primary" id="btn-toggle-agree" type="button">合意する</button>
             <div class="agree-note" id="agree-flow-note"></div>
-            <div class="agree-note" id="agree-permission-note"></div>
-
           </div>
 
           <div>
             <div class="chat-lock" id="chat-lock">
-              条件・メモを保存し、双方が合意するとメッセージできます。
+              募集主が合意するとメッセージできます。集合場所などの連絡はメッセージでどうぞ。
             </div>
             <div id="chat-area" class="hidden">
               <div id="chat-log" class="chat-log"></div>
@@ -1511,7 +1496,7 @@
 
       if (existing) {
         if (exchangePostId && !existing.agreement?.exchange_post_id && !existing.exchange_post_id) {
-          alert("すでにこの募集へ申請済みです。交換希望は合意画面の交換条件欄に書いてください。");
+          alert("すでにこの募集へ申請済みです。");
         }
         switchTab("matches");
         await openMatch(existing.id);
@@ -1596,7 +1581,6 @@
         const handleText = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
         const st = m.status || "negotiating";
         const isOpen = activeMatch && activeMatch.id === m.id;
-        const reqText = m.agreement?.exchange_request ? ` / 条件：${esc(m.agreement.exchange_request)}` : "";
         const isExchange = m.agreement?.apply_type === "exchange" || Boolean(m.exchange_post_id || m.agreement?.exchange_post_id);
         const applyTypeBadge = isExchange ? `<span class="item-badge">交換申請</span> ` : "";
 
@@ -1606,7 +1590,7 @@
               <strong>${esc(post?.offer_group || "ライブ招待")}（${esc(partner?.display_name || "相手")}${handleText}）</strong>
               <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
             </div>
-            <div class="meta">${applyTypeBadge}${newApplicationIds.has(m.id) ? `<span class="item-badge">新しい申込</span> ` : ""}${unreadByMatch.get(m.id) ? `<span class="item-badge">未読 ${unreadByMatch.get(m.id) > 99 ? "99+" : unreadByMatch.get(m.id)}</span> ` : ""}${role} / 相手の実績 ${partner?.completed_count ?? 0}${ratingSummaryText(isHost ? m.guest_id : m.host_id) ? `（${ratingSummaryText(isHost ? m.guest_id : m.host_id)}）` : ""}${reqText}</div>
+            <div class="meta">${applyTypeBadge}${newApplicationIds.has(m.id) ? `<span class="item-badge">新しい申込</span> ` : ""}${unreadByMatch.get(m.id) ? `<span class="item-badge">未読 ${unreadByMatch.get(m.id) > 99 ? "99+" : unreadByMatch.get(m.id)}</span> ` : ""}${role} / 相手の実績 ${partner?.completed_count ?? 0}${ratingSummaryText(isHost ? m.guest_id : m.host_id) ? `（${ratingSummaryText(isHost ? m.guest_id : m.host_id)}）` : ""}</div>
             <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
               ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
             </button>
@@ -1626,20 +1610,16 @@
       }
     }
 
-    // 合意画面を閉じてマッチ一覧へ戻る。未保存の入力があるときだけ確認する。
+    // 合意画面を閉じてマッチ一覧へ戻る。未送信の入力があるときだけ確認する。
     async function closeMatch() {
       if (activeMatch && currentUser) {
-        const isHost = activeMatch.host_id === currentUser.id;
-        const ag = activeMatch.agreement || {};
-        const bothAgreed = Boolean(ag.host_agreed) && Boolean(ag.guest_agreed);
-        const agreementDirty = !bothAgreed && agreementContentChanged(ag, agreementFieldValues(isHost, ag));
         const inputDirty = Boolean(
           document.getElementById("chat-input").value.trim() ||
           chatImageFile ||
           document.getElementById("review-comment").value.trim() ||
           document.getElementById("cancel-reason").value.trim()
         );
-        if ((agreementDirty || inputDirty) &&
+        if (inputDirty &&
             !confirm("保存していない入力があります。閉じると入力内容は消えます。閉じますか？")) {
           return;
         }
@@ -1658,20 +1638,36 @@
       document.getElementById("matches-box").scrollIntoView({ behavior: "smooth" });
     }
 
+    function postDetailHtml(post) {
+      const details = [
+        `${esc(post.event_date || "日程未定")}${formatStartTime(post.start_time) ? ` ${esc(formatStartTime(post.start_time))}開演` : ""}`,
+        esc(post.venue || "会場未定"),
+      ];
+      if (post.benefit_summary) details.push(`特典：${esc(post.benefit_summary)}`);
+      if (policyLabel[post.ticket_policy]) details.push(esc(policyLabel[post.ticket_policy]));
+      if (post.capacity) details.push(`定員 ${esc(post.capacity)}人`);
+      return `<strong>${esc(post.offer_group)}</strong><br />${details.join(" / ")}${post.memo ? `<br />募集メモ：${esc(post.memo)}` : ""}`;
+    }
+
     function renderTargetPostSummary(match) {
       const post = postMap.get(match.post_id);
       const el = document.getElementById("target-post-summary");
       if (!post) {
-        el.textContent = "対象ライブ情報：募集一覧から取得中";
+        el.innerHTML = `<div class="target-summary">対象ライブ情報：募集一覧から取得中</div>`;
         return;
       }
       const exchangePostId = match.exchange_post_id || match.agreement?.exchange_post_id;
       const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
       el.innerHTML = `
-        <strong>${esc(post.offer_group)}</strong><br />
-        ${esc(post.event_date || "日程未定")}${formatStartTime(post.start_time) ? ` ${esc(formatStartTime(post.start_time))}開演` : ""} / ${esc(post.venue || "会場未定")} / ${esc(policyLabel[post.ticket_policy] || post.ticket_policy)}${post.capacity ? ` / 定員 ${esc(post.capacity)}人` : ""}
-        ${post.memo ? `<br />募集メモ：${esc(post.memo)}` : ""}
-        ${exchangePost ? `<br />交換希望：${esc(postDateText(exchangePost))} ${esc(exchangePost.offer_group)}（${esc(exchangePost.venue || "会場未定")}）と交換。双方が合意すると両方の募集でマッチが成立します。` : ""}
+        <div class="agree-slot">
+          <div class="agree-slot-label">招待枠</div>
+          <div class="target-summary">${postDetailHtml(post)}</div>
+        </div>
+        ${exchangePost ? `
+        <div class="agree-slot">
+          <div class="agree-slot-label">交換招待枠</div>
+          <div class="target-summary">${postDetailHtml(exchangePost)}</div>
+        </div>` : ""}
       `;
     }
 
@@ -1716,63 +1712,38 @@
       chatBox.scrollIntoView({ behavior: "smooth" });
     }
 
-    // 合意フロー: まず「条件・メモを保存」し、双方が保存済みになってから合意できる。
-    // 保存しただけでは合意にならない。保存後に編集したら未保存扱いで合意できない。
-    function agreementFieldValues(isHost, prev) {
-      return {
-        exchange_request: isHost ? (prev.exchange_request ?? null) : (document.getElementById("agree-request").value.trim() || null),
-        payment_method: document.getElementById("agree-payment").value.trim() || null,
-        meetup_place_time: isHost ? (document.getElementById("agree-meetup").value.trim() || null) : (prev.meetup_place_time ?? null),
-        cancel_policy: isHost ? (document.getElementById("agree-cancel").value.trim() || null) : (prev.cancel_policy ?? null),
-        newbie_rule_checked: document.getElementById("agree-newbie").checked,
-      };
-    }
-
-    function agreementContentChanged(prev, next) {
-      return ["exchange_request", "payment_method", "meetup_place_time", "cancel_policy"]
-        .some(k => (prev[k] ?? null) !== (next[k] ?? null))
-        || Boolean(prev.newbie_rule_checked) !== Boolean(next.newbie_rule_checked);
-    }
-
+    // 合意フロー: 申請を受けた募集主が「合意する」を押すだけで成立し、
+    // メッセージが開始できる。申請者は合意待ち表示。条件の入力欄はない。
+    // 双方合意フラグを両方立てることで、交換申請の逆向きマッチ自動成立
+    // トリガー（013）や既存の合意済み判定と整合させる。
     function updateAgreeButtonState(match = activeMatch) {
       if (!match || !currentUser) return;
       const ag = match.agreement || {};
       const isHost = match.host_id === currentUser.id;
-      const iAgreed = isHost ? Boolean(ag.host_agreed) : Boolean(ag.guest_agreed);
-      const mySaved = isHost ? Boolean(ag.host_saved) : Boolean(ag.guest_saved);
-      const partnerSaved = isHost ? Boolean(ag.guest_saved) : Boolean(ag.host_saved);
       const bothAgreed = Boolean(ag.host_agreed) && Boolean(ag.guest_agreed);
       const locked = match.status === "completed" || match.status === "cancelled" || bothAgreed;
-      const dirty = !locked && agreementContentChanged(ag, agreementFieldValues(isHost, ag));
-
       const toggleBtn = document.getElementById("btn-toggle-agree");
-      const saveBtn = document.getElementById("btn-save-agree");
       const flowNote = document.getElementById("agree-flow-note");
-      toggleBtn.textContent = bothAgreed ? "双方合意済み" : (iAgreed ? "合意を解除する" : "合意する");
-      toggleBtn.className = iAgreed ? "secondary" : "primary";
-      saveBtn.disabled = locked || (mySaved && !dirty);
-      saveBtn.textContent = mySaved && !dirty ? "保存済み" : "条件・メモを保存";
-
       if (bothAgreed) {
+        toggleBtn.textContent = "合意済み";
+        toggleBtn.className = "secondary";
         toggleBtn.disabled = true;
-        flowNote.textContent = "";
+        flowNote.textContent = "合意済みです。メッセージで連絡できます。";
       } else if (locked) {
+        toggleBtn.textContent = match.status === "cancelled" ? "キャンセル済み" : "完了";
+        toggleBtn.className = "secondary";
         toggleBtn.disabled = true;
         flowNote.textContent = "";
-      } else if (dirty) {
-        toggleBtn.disabled = true;
-        flowNote.textContent = "保存していない変更があります。先に「条件・メモを保存」を押してください。";
-      } else if (!mySaved) {
-        toggleBtn.disabled = true;
-        flowNote.textContent = "まず自分の条件・メモを保存してください。保存しただけでは合意にはなりません。";
-      } else if (!partnerSaved && !iAgreed) {
-        toggleBtn.disabled = true;
-        flowNote.textContent = "相手がまだ条件・メモを保存していません。相手の保存後に合意できます。";
-      } else {
+      } else if (isHost) {
+        toggleBtn.textContent = "合意する";
+        toggleBtn.className = "primary";
         toggleBtn.disabled = false;
-        flowNote.textContent = iAgreed
-          ? "相手の合意待ちです。条件を変更して保存すると合意はリセットされます。"
-          : "双方とも保存済みです。内容を確認して合意できます。";
+        flowNote.textContent = "合意するとメッセージが開始できます。集合場所などの連絡はメッセージでどうぞ。";
+      } else {
+        toggleBtn.textContent = "募集主の合意待ち";
+        toggleBtn.className = "secondary";
+        toggleBtn.disabled = true;
+        flowNote.textContent = "募集主が合意するとメッセージが開始できます。";
       }
     }
 
@@ -1790,36 +1761,10 @@
     function renderAgreementUI(match) {
       const ag = match.agreement || {};
       const isHost = currentUser && match.host_id === currentUser.id;
-      const iAgreed = isHost ? Boolean(ag.host_agreed) : Boolean(ag.guest_agreed);
       const iCancelAgreed = isHost ? Boolean(ag.host_cancel_agreed) : Boolean(ag.guest_cancel_agreed);
       const partnerCancelAgreed = isHost ? Boolean(ag.guest_cancel_agreed) : Boolean(ag.host_cancel_agreed);
       const locked = match.status === "completed" || match.status === "cancelled";
-      const bothAgreed = Boolean(ag.host_agreed) && Boolean(ag.guest_agreed);
-      const agreementLocked = locked || bothAgreed;
 
-      document.getElementById("agree-request").value = ag.exchange_request || "";
-      document.getElementById("agree-payment").value = ag.payment_method || "";
-      document.getElementById("agree-meetup").value = ag.meetup_place_time || "";
-      document.getElementById("agree-cancel").value = ag.cancel_policy || "";
-      document.getElementById("agree-newbie").checked = Boolean(ag.newbie_rule_checked);
-
-      // 記入権限: 交換条件は招待される側(guest)のみ、
-      // 集合場所・時間とキャンセル連絡ルールは招待する側(host)のみ。
-      // 両方が合意したら合意画面は変更不可。
-      const requestInput = document.getElementById("agree-request");
-      const meetupInput = document.getElementById("agree-meetup");
-      const cancelPolicyInput = document.getElementById("agree-cancel");
-      requestInput.readOnly = agreementLocked || isHost;
-      meetupInput.readOnly = agreementLocked || !isHost;
-      cancelPolicyInput.readOnly = agreementLocked || !isHost;
-      document.getElementById("agree-payment").readOnly = agreementLocked;
-      document.getElementById("agree-newbie").disabled = agreementLocked;
-
-      document.getElementById("agree-permission-note").textContent = bothAgreed
-        ? "双方が合意済みのため、合意画面の内容は変更できません。"
-        : (isHost
-          ? "あなたは招待する側です。集合場所・時間とキャンセル連絡ルールを記入できます。交換条件は相手（招待される側）が記入します。"
-          : "あなたは招待される側です。交換条件を記入できます。集合場所・時間とキャンセル連絡ルールは相手（招待する側）が記入します。");
       updateAgreeButtonState(match);
 
       const myReview = isHost ? ag.host_review : ag.guest_review;
@@ -1857,60 +1802,25 @@
       }
     }
 
-    async function saveAgreement(toggleMyAgreement = false) {
+    async function agreeMatch() {
       if (!activeMatch || !currentUser) return;
       if (activeMatch.status === "cancelled") return alert("キャンセル済みのマッチは更新できません");
       const isHost = activeMatch.host_id === currentUser.id;
+      if (!isHost) return alert("合意は募集主が行います。募集主の合意をお待ちください");
       const prev = activeMatch.agreement || {};
-      if (prev.host_agreed && prev.guest_agreed) {
-        return alert("双方が合意済みのため、合意画面の内容は変更できません");
-      }
+      if (prev.host_agreed && prev.guest_agreed) return;
 
-      const mySaved = isHost ? Boolean(prev.host_saved) : Boolean(prev.guest_saved);
-      const partnerSaved = isHost ? Boolean(prev.guest_saved) : Boolean(prev.host_saved);
-      const iAgreed = isHost ? Boolean(prev.host_agreed) : Boolean(prev.guest_agreed);
-      const fieldValues = agreementFieldValues(isHost, prev);
-      const dirty = agreementContentChanged(prev, fieldValues);
-
-      let nextAgreement;
-      if (toggleMyAgreement) {
-        // 合意は保存とは別操作。双方が保存済みで、未保存の変更がないときだけ押せる
-        // (合意の解除だけは相手の保存状態によらず可能)。
-        if (!iAgreed) {
-          if (dirty || !mySaved) return alert("先に「条件・メモを保存」を押してください");
-          if (!partnerSaved) return alert("相手がまだ条件・メモを保存していません。相手の保存後に合意できます");
-        } else if (dirty) {
-          return alert("保存していない変更があります。先に「条件・メモを保存」を押してください");
-        }
-        nextAgreement = {
-          ...prev,
-          host_saved: Boolean(prev.host_saved),
-          guest_saved: Boolean(prev.guest_saved),
-          host_agreed: isHost ? !iAgreed : Boolean(prev.host_agreed),
-          guest_agreed: !isHost ? !iAgreed : Boolean(prev.guest_agreed),
-        };
-      } else {
-        // 保存だけでは合意にならない。内容を変更して保存した場合は、
-        // 古い条件への合意が残らないよう双方の合意をリセットする。
-        const resetAgreed = dirty && (prev.host_agreed || prev.guest_agreed);
-        nextAgreement = {
-          ...prev,
-          ...fieldValues,
-          host_saved: isHost ? true : Boolean(prev.host_saved),
-          guest_saved: !isHost ? true : Boolean(prev.guest_saved),
-          host_agreed: resetAgreed ? false : Boolean(prev.host_agreed),
-          guest_agreed: resetAgreed ? false : Boolean(prev.guest_agreed),
-        };
-      }
-
-      const nextStatus =
-        activeMatch.status === "completed"
-          ? "completed"
-          : (nextAgreement.host_agreed && nextAgreement.guest_agreed ? "agreed" : "negotiating");
+      const nextAgreement = {
+        ...prev,
+        host_saved: true,
+        guest_saved: true,
+        host_agreed: true,
+        guest_agreed: true,
+      };
 
       const { data, error } = await supabase
         .from("matches")
-        .update({ agreement: nextAgreement, status: nextStatus, updated_at: new Date().toISOString() })
+        .update({ agreement: nextAgreement, status: "agreed", updated_at: new Date().toISOString() })
         .eq("id", activeMatch.id)
         .select()
         .single();
@@ -2324,7 +2234,7 @@
     async function sendMessage() {
       if (!activeMatch) return;
       try { await ensureFreshUser(); } catch (e) { return alert(e.message); }
-      if (!canChat(activeMatch)) return alert("双方が合意するとメッセージを送れるようになります");
+      if (!canChat(activeMatch)) return alert("募集主が合意するとメッセージを送れるようになります");
       const input = document.getElementById("chat-input");
       const body = input.value.trim();
       if (!body && !chatImageFile) return;
@@ -2604,12 +2514,7 @@
       document.querySelectorAll("[data-category]").forEach(c => c.classList.toggle("active", c.dataset.category === "all"));
       renderPosts();
     };
-    ["agree-request", "agree-payment", "agree-meetup", "agree-cancel"].forEach(id => {
-      document.getElementById(id).addEventListener("input", () => updateAgreeButtonState());
-    });
-    document.getElementById("agree-newbie").addEventListener("change", () => updateAgreeButtonState());
-    document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
-    document.getElementById("btn-toggle-agree").onclick = () => saveAgreement(true);
+    document.getElementById("btn-toggle-agree").onclick = () => agreeMatch();
     document.querySelectorAll("#review-rating [data-rating]").forEach(btn => {
       btn.onclick = () => setReviewRating(btn.dataset.rating);
     });
