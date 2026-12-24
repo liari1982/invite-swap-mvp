@@ -1026,8 +1026,8 @@
       }
       const label = esc(post.offer_group || "ライブ招待");
       return `<div class="cal-actions">
-              <button class="cal-btn" type="button" data-cal-google data-post-id="${post.id}" data-cal-role="${role}" data-partner-id="${partnerId || ""}" aria-label="${label}をGoogleカレンダーに保存">📅 Googleカレンダー</button>
-              <button class="cal-btn" type="button" data-cal-ics data-post-id="${post.id}" data-cal-role="${role}" data-partner-id="${partnerId || ""}" aria-label="${label}をICSファイルで保存">ICSファイル</button>
+              <button class="cal-btn" type="button" data-cal-google data-post-id="${post.id}" data-cal-role="${role}" data-partner-id="${partnerId || ""}" aria-label="${label}をGoogleカレンダーへ保存">Googleカレンダーへ保存</button>
+              <button class="cal-btn" type="button" data-cal-ics data-post-id="${post.id}" data-cal-role="${role}" data-partner-id="${partnerId || ""}" aria-label="${label}を標準カレンダーへ保存(iPhone)">標準カレンダーへ保存(iPhone)</button>
             </div>`;
     }
     // 行全体がタップ対象なので、キャプチャ段階で止めて合意画面を開かせない
