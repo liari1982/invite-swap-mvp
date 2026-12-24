@@ -73,6 +73,10 @@
       color: var(--brand);
       border-color: #f3c2c7;
     }
+    .badge.status-negotiating { background: #fff9db; color: #8f5a00; border-color: #ffe066; }
+    .badge.status-agreed { background: #ebf5ff; color: #1971c2; border-color: #99c2ff; }
+    .badge.status-completed { background: #ebfbee; color: #2b8a3e; border-color: #8ce99a; }
+    .badge.status-cancelled { background: #f1f3f5; color: #666666; border-color: #ced4da; }
     .header-btn {
       width: auto;
       padding: 4px 10px;
@@ -116,25 +120,10 @@
       border-bottom: 1px solid var(--line);
       flex-wrap: wrap;
     }
-    .panel-title {
-      font-size: 15px;
-      font-weight: 800;
-      margin: 0;
-    }
-    .toolbar {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-    }
-    .toolbar input {
-      flex: 1 1 220px;
-    }
-    .toolbar button {
-      width: auto;
-      padding: 8px 12px;
-      font-size: 13px;
-    }
+    .panel-title { font-size: 15px; font-weight: 800; margin: 0; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .toolbar input { flex: 1 1 220px; }
+    .toolbar button { width: auto; padding: 8px 12px; font-size: 13px; }
     label {
       display: block;
       font-size: 12px;
@@ -142,7 +131,7 @@
       color: var(--muted);
       margin: 8px 0 4px;
     }
-    input, select, button {
+    input, select, textarea, button {
       width: 100%;
       padding: 9px 11px;
       border-radius: 6px;
@@ -150,57 +139,30 @@
       background: var(--surface);
       color: var(--ink);
       font-size: 14px;
+      font-family: inherit;
     }
-    .row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    textarea { resize: vertical; min-height: 72px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
     .row > * { flex: 1 1 160px; }
-    button {
-      font-weight: 700;
-      cursor: pointer;
-    }
-    button.primary {
-      background: var(--brand);
-      border-color: var(--brand);
-      color: #fff;
-    }
-    button.secondary {
-      background: #f1f3f5;
-      color: var(--ink);
-    }
-    button.ok {
-      background: #ebf5ff;
-      border-color: #99c2ff;
-      color: var(--ok);
-    }
-    button.danger {
-      background: #fff5f5;
-      border-color: #ffa8a8;
-      color: #c92a2a;
-    }
-    /* 募集一覧：2列グリッド */
-    .posts-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
-    @media (min-width: 700px) {
-      .posts-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
+    button { font-weight: 700; cursor: pointer; }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    button.secondary { background: #f1f3f5; color: var(--ink); }
+    button.ok { background: #ebf5ff; border-color: #99c2ff; color: var(--ok); }
+    button.danger { background: #fff5f5; border-color: #ffa8a8; color: #c92a2a; }
+    .posts-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 700px) { .posts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .item {
       border: 1px solid var(--line);
       border-radius: 6px;
       padding: 12px;
+      margin-bottom: 10px;
       background: #fff;
       display: flex;
       flex-direction: column;
       gap: 6px;
       min-width: 0;
     }
+    .posts-grid .item { margin-bottom: 0; }
     .item-top {
       display: flex;
       justify-content: space-between;
@@ -210,16 +172,8 @@
       color: var(--muted);
       flex-wrap: wrap;
     }
-    .swap-text {
-      font-size: 15px;
-      font-weight: 800;
-      word-break: break-word;
-    }
-    .meta {
-      font-size: 12.5px;
-      color: var(--muted);
-      word-break: break-word;
-    }
+    .swap-text { font-size: 15px; font-weight: 800; word-break: break-word; }
+    .meta { font-size: 12.5px; color: var(--muted); word-break: break-word; }
     .post-img {
       width: 100%;
       max-height: 190px;
@@ -243,19 +197,21 @@
       border-radius: 6px;
       background: #fafafa;
     }
-    .chat-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 14px;
-    }
-    @media (min-width: 740px) {
-      .chat-grid { grid-template-columns: 1fr 1.1fr; align-items: start; }
-    }
+    .chat-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 740px) { .chat-grid { grid-template-columns: 1.05fr 1fr; align-items: start; } }
     .agree-box {
       background: #fafafa;
       border: 1px solid var(--line);
       border-radius: 6px;
       padding: 12px;
+    }
+    .target-summary {
+      background: var(--brand-soft);
+      border: 1px solid #f3c2c7;
+      border-radius: 6px;
+      padding: 9px 10px;
+      font-size: 12.5px;
+      margin-bottom: 10px;
     }
     .check-row {
       display: flex;
@@ -265,6 +221,16 @@
       font-size: 13px;
     }
     .check-row input { width: auto; margin: 0; }
+    .chat-lock {
+      border: 1px dashed #cfd4dc;
+      border-radius: 6px;
+      padding: 16px;
+      text-align: center;
+      background: #fafafa;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
     .chat-log {
       height: 280px;
       overflow-y: auto;
@@ -282,22 +248,9 @@
       background: #fff;
       font-size: 13.5px;
     }
-    .msg.mine {
-      background: var(--brand-soft);
-      border-color: #f3c2c7;
-    }
-    .msg-meta {
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 2px;
-    }
-    .kv {
-      display: grid;
-      grid-template-columns: 100px 1fr;
-      gap: 6px 10px;
-      font-size: 13px;
-      margin-bottom: 12px;
-    }
+    .msg.mine { background: var(--brand-soft); border-color: #f3c2c7; }
+    .msg-meta { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+    .kv { display: grid; grid-template-columns: 100px 1fr; gap: 6px 10px; font-size: 13px; margin-bottom: 12px; }
     .kv-label { color: var(--muted); font-weight: 700; }
     .kv-val { word-break: break-all; }
     .muted { color: var(--muted); font-size: 13px; }
@@ -313,12 +266,7 @@
       border-top: 1px solid var(--line);
       padding-bottom: env(safe-area-inset-bottom);
     }
-    .bottom-nav-inner {
-      max-width: 980px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-    }
+    .bottom-nav-inner { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
     .nav-btn {
       width: 100%;
       border: none;
@@ -332,11 +280,7 @@
       line-height: 1.25;
       white-space: nowrap;
     }
-    .nav-btn.active {
-      color: var(--brand);
-      border-top-color: var(--brand);
-      background: var(--brand-soft);
-    }
+    .nav-btn.active { color: var(--brand); border-top-color: var(--brand); background: var(--brand-soft); }
   </style>
 </head>
 <body>
@@ -353,7 +297,7 @@
 
   <main>
     <div class="notice">
-      チケット転売・決済仲介は行いません。精算方法・集合場所・新規レギュレーションはマッチ後の合意カードで双方確認してください。
+      チケット転売・決済仲介は行いません。参加したいライブを選んだあと、双方の合意が完了するとメッセージができるようになります。
     </div>
 
     <section class="panel" id="auth-box">
@@ -435,12 +379,17 @@
 
       <div class="panel hidden" id="chat-box">
         <div class="panel-head">
-          <h2 class="panel-title" id="chat-title">チャット</h2>
-          <span class="badge" id="chat-status-badge">negotiating</span>
+          <h2 class="panel-title" id="chat-title">合意画面＆メッセージ</h2>
+          <span class="badge status-negotiating" id="chat-status-badge">交渉中</span>
         </div>
         <div class="chat-grid">
           <div class="agree-box">
-            <strong style="font-size:14px;">条件合意カード</strong>
+            <strong style="font-size:14px;">合意画面（条件・メモ）</strong>
+            <div class="target-summary" id="target-post-summary">対象ライブ情報：-</div>
+
+            <label>交換条件・メモ（「代わりにこのライブに来てください」など）</label>
+            <textarea id="agree-request" placeholder="例：代わりに〇/〇の△△ワンマン招待に来てください。集合は17:30予定。"></textarea>
+
             <label>精算方法</label>
             <input id="agree-payment" placeholder="例：PayPay / 現地手渡し / 招待側負担" />
             <label>集合場所・時間</label>
@@ -452,14 +401,16 @@
               新規レギュレーションを確認済み
             </label>
             <div class="row">
-              <button class="secondary" id="btn-save-agree" type="button">条件を保存</button>
-              <button class="primary" id="btn-toggle-agree" type="button">合意を切替</button>
+              <button class="secondary" id="btn-save-agree" type="button">条件・メモを保存</button>
+              <button class="primary" id="btn-toggle-agree" type="button">合意する / 解除</button>
             </div>
             <div class="muted" id="agree-status" style="margin-top:8px;"></div>
+
             <div style="margin-top:8px;">
               <button class="ok" id="btn-complete" type="button">交換完了にする</button>
             </div>
             <div class="muted" id="complete-status" style="margin-top:6px;"></div>
+
             <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
               <button class="danger" id="btn-toggle-cancel" type="button">キャンセル同意を切替</button>
               <div class="muted" id="cancel-status" style="margin-top:6px;"></div>
@@ -467,10 +418,16 @@
           </div>
 
           <div>
-            <div id="chat-log" class="chat-log"></div>
-            <div class="row">
-              <input id="chat-input" placeholder="メッセージを入力..." />
-              <button class="primary" id="btn-send" type="button" style="flex:0 0 88px;">送信</button>
+            <div class="chat-lock" id="chat-lock">
+              双方が合意するとメッセージができるようになります。<br />
+              左の「合意画面」で条件・メモを確認し、「合意する / 解除」を押してください。
+            </div>
+            <div id="chat-area" class="hidden">
+              <div id="chat-log" class="chat-log"></div>
+              <div class="row">
+                <input id="chat-input" placeholder="メッセージを入力..." />
+                <button class="primary" id="btn-send" type="button" style="flex:0 0 88px;">送信</button>
+              </div>
             </div>
           </div>
         </div>
@@ -507,7 +464,7 @@
       <button class="nav-btn active" data-tab="board" type="button">募集一覧</button>
       <button class="nav-btn" data-tab="post" type="button">募集を出す</button>
       <button class="nav-btn" data-tab="matches" type="button">マッチ</button>
-      <button class="nav-btn" data-tab="chat" type="button">チャット</button>
+      <button class="nav-btn" data-tab="account" type="button">アカウント</button>
     </div>
   </nav>
 
@@ -523,6 +480,7 @@
     let activeMatch = null;
     let msgChannel = null;
     let allPosts = [];
+    const postMap = new Map();
     const userMap = new Map();
 
     const authBox = document.getElementById("auth-box");
@@ -534,8 +492,9 @@
     const postsCount = document.getElementById("posts-count");
     const searchInput = document.getElementById("search-input");
     const matchesList = document.getElementById("matches-list");
-    const matchesBox = document.getElementById("matches-box");
     const chatBox = document.getElementById("chat-box");
+    const chatLock = document.getElementById("chat-lock");
+    const chatArea = document.getElementById("chat-area");
     const chatLog = document.getElementById("chat-log");
 
     const policyLabel = {
@@ -543,6 +502,23 @@
       self_pay: "チケ代：自己負担",
       host_pay: "チケ代：招待側負担"
     };
+
+    const statusLabel = {
+      negotiating: "交渉中",
+      agreed: "合意済み",
+      completed: "完了",
+      cancelled: "キャンセル済み"
+    };
+
+    function setStatusBadge(el, status) {
+      el.className = "badge";
+      if (status) el.classList.add(`status-${status}`);
+      el.textContent = statusLabel[status] || status || "交渉中";
+    }
+
+    function canChat(match) {
+      return match && (match.status === "agreed" || match.status === "completed");
+    }
 
     function esc(str) {
       return String(str ?? "")
@@ -553,7 +529,7 @@
     }
 
     function switchTab(tab) {
-      const needsLogin = (tab === "post" || tab === "matches" || tab === "chat" || tab === "account");
+      const needsLogin = (tab === "post" || tab === "matches" || tab === "account");
       const target = (needsLogin && !currentUser) ? "board" : tab;
       if (needsLogin && !currentUser) {
         authBox.classList.remove("hidden");
@@ -562,16 +538,8 @@
 
       document.getElementById("tab-board").classList.toggle("hidden", target !== "board");
       document.getElementById("tab-post").classList.toggle("hidden", target !== "post");
-      document.getElementById("tab-matches").classList.toggle("hidden", target !== "matches" && target !== "chat");
+      document.getElementById("tab-matches").classList.toggle("hidden", target !== "matches");
       document.getElementById("tab-account").classList.toggle("hidden", target !== "account");
-
-      if (target === "matches") {
-        matchesBox.classList.remove("hidden");
-        chatBox.classList.add("hidden");
-      } else if (target === "chat") {
-        matchesBox.classList.add("hidden");
-        chatBox.classList.remove("hidden");
-      }
 
       document.querySelectorAll(".nav-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.tab === target);
@@ -700,14 +668,8 @@
         ? sorted.filter(p => {
             const author = userMap.get(p.author_id);
             const hay = [
-              p.offer_group,
-              p.want_group,
-              p.event_date,
-              p.venue,
-              p.benefit_summary,
-              p.memo,
-              author?.display_name,
-              author?.x_handle
+              p.offer_group, p.want_group, p.event_date, p.venue,
+              p.benefit_summary, p.memo, author?.display_name, author?.x_handle
             ].join(" ").toLowerCase();
             return hay.includes(q);
           })
@@ -729,15 +691,13 @@
         const isOwner = currentUser && currentUser.id === p.author_id;
 
         const applyHtml = !currentUser
-          ? `<span class="muted">応募するにはログイン</span>`
+          ? `<span class="muted">参加するにはログイン</span>`
           : isOwner
             ? `<span class="badge">自分の募集</span>`
-            : `<button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:6px 12px; font-size:12.5px;">応募する</button>`;
+            : `<button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:6px 12px; font-size:12.5px;">このライブに参加する</button>`;
 
         const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
-        const imageHtml = p.image_url
-          ? `<img class="post-img" src="${esc(p.image_url)}" alt="添付画像" />`
-          : "";
+        const imageHtml = p.image_url ? `<img class="post-img" src="${esc(p.image_url)}" alt="添付画像" />` : "";
 
         const ownerActions = isOwner
           ? `
@@ -773,25 +733,18 @@
           `
           : "";
 
-        const titleText = p.want_group
-          ? `${esc(p.offer_group)} ⇄ ${esc(p.want_group)}`
-          : esc(p.offer_group);
-
         return `
           <div class="item" data-post-card="${p.id}">
             <div class="item-top">
               <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
               <span class="badge brand">実績 ${count}</span>
             </div>
-            <div class="swap-text">${titleText}</div>
+            <div class="swap-text">${esc(p.offer_group)}</div>
             <div class="meta">${esc(p.event_date || "日程未定")} / ${esc(p.venue || "会場未定")} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
             <div class="meta">特典: ${esc(p.benefit_summary || "-")}</div>
             ${memoHtml}
             ${imageHtml}
-            <div class="item-actions">
-              ${applyHtml}
-              ${ownerActions}
-            </div>
+            <div class="item-actions">${applyHtml}${ownerActions}</div>
             ${editBoxHtml}
           </div>
         `;
@@ -825,15 +778,16 @@
         postsList.textContent = "読み込みエラー: " + error.message;
         return;
       }
-
       allPosts = posts || [];
+      postMap.clear();
+      allPosts.forEach(p => postMap.set(p.id, p));
       await fetchUsersMap(allPosts.map(p => p.author_id));
       renderPosts();
     }
 
     async function applyToPost(postId, hostId) {
       if (!currentUser) return alert("ログインしてください");
-      if (currentUser.id === hostId) return alert("自分の募集には応募できません");
+      if (currentUser.id === hostId) return alert("自分の募集には参加できません");
 
       const { data: existing } = await supabase
         .from("matches")
@@ -843,18 +797,35 @@
         .maybeSingle();
 
       if (existing) {
+        switchTab("matches");
         await openMatch(existing.id);
         return;
       }
 
+      const targetPost = postMap.get(postId);
+      const initialAgreement = {
+        exchange_request: targetPost?.memo ? `募集メモ：${targetPost.memo}` : null,
+        host_agreed: false,
+        guest_agreed: false,
+        host_cancel_agreed: false,
+        guest_cancel_agreed: false
+      };
+
       const { data, error } = await supabase
         .from("matches")
-        .insert({ post_id: postId, host_id: hostId, guest_id: currentUser.id, status: "negotiating" })
+        .insert({
+          post_id: postId,
+          host_id: hostId,
+          guest_id: currentUser.id,
+          status: "negotiating",
+          agreement: initialAgreement
+        })
         .select()
         .single();
 
-      if (error) return alert("応募エラー: " + error.message);
+      if (error) return alert("参加手続きエラー: " + error.message);
       await loadMatches();
+      switchTab("matches");
       await openMatch(data.id);
     }
 
@@ -871,7 +842,7 @@
         return;
       }
       if (!matches || matches.length === 0) {
-        matchesList.textContent = "まだマッチはありません。";
+        matchesList.textContent = "まだマッチはありません。募集一覧から参加したいライブを選んでください。";
         return;
       }
 
@@ -880,18 +851,24 @@
 
       matchesList.innerHTML = matches.map(m => {
         const isHost = m.host_id === currentUser.id;
-        const role = isHost ? "募集主" : "応募者";
+        const role = isHost ? "募集主" : "参加者";
         const partner = userMap.get(isHost ? m.guest_id : m.host_id);
+        const post = postMap.get(m.post_id);
         const handleText = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
+        const st = m.status || "negotiating";
+        const isOpen = activeMatch && activeMatch.id === m.id;
+        const reqText = m.agreement?.exchange_request ? ` / 条件：${esc(m.agreement.exchange_request)}` : "";
 
         return `
           <div class="item">
             <div class="item-top">
-              <strong>${esc(partner?.display_name || "相手")}${handleText}</strong>
-              <span class="badge">${esc(m.status)}</span>
+              <strong>${esc(post?.offer_group || "ライブ招待")}（${esc(partner?.display_name || "相手")}${handleText}）</strong>
+              <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
             </div>
-            <div class="meta">${role} / 相手の実績 ${partner?.completed_count ?? 0}</div>
-            <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">チャットを開く</button>
+            <div class="meta">${role} / 相手の実績 ${partner?.completed_count ?? 0}${reqText}</div>
+            <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
+              ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
+            </button>
           </div>
         `;
       }).join("");
@@ -908,6 +885,26 @@
       }
     }
 
+    function renderTargetPostSummary(match) {
+      const post = postMap.get(match.post_id);
+      const el = document.getElementById("target-post-summary");
+      if (!post) {
+        el.textContent = "対象ライブ情報：募集一覧から取得中";
+        return;
+      }
+      el.innerHTML = `
+        <strong>${esc(post.offer_group)}</strong><br />
+        ${esc(post.event_date || "日程未定")} / ${esc(post.venue || "会場未定")} / ${esc(policyLabel[post.ticket_policy] || post.ticket_policy)}
+        ${post.memo ? `<br />募集メモ：${esc(post.memo)}` : ""}
+      `;
+    }
+
+    function syncChatGate(match) {
+      const unlocked = canChat(match);
+      chatLock.classList.toggle("hidden", unlocked);
+      chatArea.classList.toggle("hidden", !unlocked);
+    }
+
     async function openMatch(matchId) {
       const { data: match, error } = await supabase
         .from("matches")
@@ -915,36 +912,46 @@
         .eq("id", matchId)
         .single();
 
-      if (error || !match) return alert("チャットを開けませんでした");
+      if (error || !match) return alert("合意画面を開けませんでした");
       activeMatch = match;
-      switchTab("chat");
+      chatBox.classList.remove("hidden");
+      await loadMatches();
 
       const partnerId = match.host_id === currentUser.id ? match.guest_id : match.host_id;
       await fetchUsersMap([partnerId]);
       const partner = userMap.get(partnerId);
 
       document.getElementById("chat-title").textContent =
-        `チャット：${partner?.display_name || "相手"}（実績 ${partner?.completed_count ?? 0}）`;
-      document.getElementById("chat-status-badge").textContent = match.status;
+        `合意画面＆メッセージ：${partner?.display_name || "相手"}（実績 ${partner?.completed_count ?? 0}）`;
+      setStatusBadge(document.getElementById("chat-status-badge"), match.status);
 
+      renderTargetPostSummary(match);
       renderAgreementUI(match);
-      await loadMessages(match.id);
-      subscribeMessages(match.id);
+      syncChatGate(match);
+
+      if (canChat(match)) {
+        await loadMessages(match.id);
+        subscribeMessages(match.id);
+      } else {
+        unsubscribeChat();
+      }
+      chatBox.scrollIntoView({ behavior: "smooth" });
     }
 
     function renderAgreementUI(match) {
       const ag = match.agreement || {};
+      document.getElementById("agree-request").value = ag.exchange_request || "";
       document.getElementById("agree-payment").value = ag.payment_method || "";
       document.getElementById("agree-meetup").value = ag.meetup_place_time || "";
       document.getElementById("agree-cancel").value = ag.cancel_policy || "";
       document.getElementById("agree-newbie").checked = Boolean(ag.newbie_rule_checked);
 
       document.getElementById("agree-status").textContent =
-        `合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 応募者 ${ag.guest_agreed ? "OK" : "未"}`;
+        `合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 参加者 ${ag.guest_agreed ? "OK" : "未"}`;
       document.getElementById("complete-status").textContent =
-        `完了申告：募集主 ${match.host_completed ? "済" : "未"} / 応募者 ${match.guest_completed ? "済" : "未"}`;
+        `完了申告：募集主 ${match.host_completed ? "済" : "未"} / 参加者 ${match.guest_completed ? "済" : "未"}`;
       document.getElementById("cancel-status").textContent =
-        `キャンセル合意：募集主 ${ag.host_cancel_agreed ? "同意" : "未"} / 応募者 ${ag.guest_cancel_agreed ? "同意" : "未"}`;
+        `キャンセル合意：募集主 ${ag.host_cancel_agreed ? "同意" : "未"} / 参加者 ${ag.guest_cancel_agreed ? "同意" : "未"}`;
     }
 
     async function saveAgreement(toggleMyAgreement = false) {
@@ -955,9 +962,10 @@
 
       const nextAgreement = {
         ...prev,
-        payment_method: document.getElementById("agree-payment").value || null,
-        meetup_place_time: document.getElementById("agree-meetup").value || null,
-        cancel_policy: document.getElementById("agree-cancel").value || null,
+        exchange_request: document.getElementById("agree-request").value.trim() || null,
+        payment_method: document.getElementById("agree-payment").value.trim() || null,
+        meetup_place_time: document.getElementById("agree-meetup").value.trim() || null,
+        cancel_policy: document.getElementById("agree-cancel").value.trim() || null,
         newbie_rule_checked: document.getElementById("agree-newbie").checked,
         host_agreed: isHost && toggleMyAgreement ? !prev.host_agreed : Boolean(prev.host_agreed),
         guest_agreed: !isHost && toggleMyAgreement ? !prev.guest_agreed : Boolean(prev.guest_agreed),
@@ -975,10 +983,17 @@
         .select()
         .single();
 
-      if (error) return alert("合意カード更新エラー: " + error.message);
+      if (error) return alert("合意更新エラー: " + error.message);
       activeMatch = data;
-      document.getElementById("chat-status-badge").textContent = data.status;
+      setStatusBadge(document.getElementById("chat-status-badge"), data.status);
       renderAgreementUI(data);
+      syncChatGate(data);
+      if (canChat(data)) {
+        await loadMessages(data.id);
+        subscribeMessages(data.id);
+      } else {
+        unsubscribeChat();
+      }
       await loadMatches();
     }
 
@@ -999,8 +1014,9 @@
 
       if (error) return alert("完了更新エラー: " + error.message);
       activeMatch = data;
-      document.getElementById("chat-status-badge").textContent = data.status;
+      setStatusBadge(document.getElementById("chat-status-badge"), data.status);
       renderAgreementUI(data);
+      syncChatGate(data);
       await refreshSession();
       await loadPosts();
     }
@@ -1027,8 +1043,10 @@
 
       if (error) return alert("キャンセル同意エラー: " + error.message);
       activeMatch = data;
-      document.getElementById("chat-status-badge").textContent = data.status;
+      setStatusBadge(document.getElementById("chat-status-badge"), data.status);
       renderAgreementUI(data);
+      syncChatGate(data);
+      if (!canChat(data)) unsubscribeChat();
       await loadMatches();
     }
 
@@ -1051,7 +1069,7 @@
             <div>${esc(m.body)}</div>
           </div>
         `;
-      }).join("") || `<div class="muted">まだメッセージはありません</div>`;
+      }).join("") || `<div class="muted">合意が完了しました。メッセージを送れます。</div>`;
       chatLog.scrollTop = chatLog.scrollHeight;
     }
 
@@ -1065,6 +1083,7 @@
 
     async function sendMessage() {
       if (!activeMatch || !currentUser) return;
+      if (!canChat(activeMatch)) return alert("双方が合意するとメッセージを送れるようになります");
       const input = document.getElementById("chat-input");
       const body = input.value.trim();
       if (!body) return;
