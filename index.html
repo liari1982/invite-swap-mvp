@@ -113,6 +113,138 @@
     .nav-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
     .nav-btn.active{color:#fff;background:var(--grad)}
     @media(max-width:480px){.panel{padding:16px}.hero{padding:22px 18px}.badge{max-width:130px}}
+
+    /* ===== チケットサイト風モック（チケプラ／チケット流通センター要素） ===== */
+    body{background:var(--bg)}
+    main{margin-top:12px}
+    /* ヒーロー削除: 検索・一覧から開始 */
+    .panel{border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(90,50,45,.06)}
+    .panel-title{font-size:16px}
+    /* 検索バー前面化 */
+    .toolbar{gap:6px;margin-bottom:10px}
+    .toolbar input{border:2px solid var(--red);border-radius:10px;background:#fff;padding:11px 14px}
+    .toolbar button{border-radius:10px}
+    .filter-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+    .filter-chips button{width:auto;padding:5px 12px;font-size:12px;font-weight:800;border-radius:999px;border:1px solid #e3c8c4;background:#fdf6f4;color:#8c2f36;box-shadow:none;cursor:pointer}
+    .filter-chips button:active{background:#f8e7e2}
+    /* 募集リスト: 日付バッジ＋条件タグの密度高めリスト型 */
+    .posts-grid{gap:10px}
+    .item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:none;gap:6px}
+    .item::before{width:4px}
+    .item::after{display:none}
+    .item-main{display:flex;gap:12px;align-items:stretch;min-width:0}
+    .date-badge{flex:0 0 56px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fdf6f4;border:1px solid #ecd9d5;border-radius:10px;padding:8px 2px;color:#8c2f36}
+    .date-badge .dow{font-size:10.5px;font-weight:800;color:var(--muted);line-height:1.2}
+    .date-badge .md{font-size:19px;font-weight:900;line-height:1.25;white-space:nowrap}
+    .date-badge .yr{font-size:10px;font-weight:700;color:var(--muted);line-height:1.2}
+    .item-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+    .swap-text{font-size:15.5px;line-height:1.35}
+    .venue-line{font-size:12.5px;color:var(--muted);font-weight:700;word-break:break-word}
+    .tag-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+    .tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:#f8f1ef;color:#8c2f36;border:1px solid #ecd9d5;word-break:break-word}
+    .tag.policy{background:#faf3e3;color:#8a6a3b;border-color:#ecd9ae}
+    .item-top{font-size:11.5px}
+    .item-actions{border-top:1px dashed var(--line);padding-top:9px}
+    .item-actions button{border-radius:10px}
+    @media(max-width:480px){.panel{padding:14px}.hero{padding:14px 16px 12px}}
+
+    /* ===== フラット化: 角丸カード/影/グラデーション/ピルを外し、区切り線のみで構成 ===== */
+    :root{--bg:#ffffff;--line:#e3ddd9;--radius:4px;--shadow:none;--grad:#a63d40}
+    body{background:#fff}
+    header{background:#fff;backdrop-filter:none;box-shadow:none;border-bottom:1px solid var(--line)}
+    .logo-mark{border-radius:4px;background:var(--red);box-shadow:none}
+    .badge{border-radius:3px;background:#fff}
+    .badge.brand{background:#fdf6f4}
+    .header-btn{border-radius:4px}
+    main{margin-top:0}
+    .panel{background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:18px 0;margin-bottom:0}
+    .panel-title::before{width:4px;border-radius:0;background:var(--red)}
+    input,select,textarea,button{border-radius:4px;border:1px solid #c9c0ba;background:#fff}
+    input:focus,select:focus,textarea:focus{box-shadow:none;background:#fff}
+    button.primary{background:var(--red);box-shadow:none}
+    button.secondary{background:#fff}
+    button.ok{background:#fff}
+    button.danger{background:#fff}
+    .pw-toggle{border-radius:3px}
+    .status-msg{border-radius:4px}
+    .toolbar input{border:1px solid #b9b0ab;border-radius:4px;background:#fff}
+    .toolbar button{border-radius:4px}
+    .filter-chips button{border-radius:3px;background:#fff;border:1px solid #d8d0cb;color:var(--ink)}
+    .filter-chips button:active{background:#fdf6f4}
+    .posts-grid{gap:0}
+    @media(min-width:700px){.posts-grid{grid-template-columns:1fr}}
+    .item{border:none;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 0;margin-bottom:0;background:#fff}
+    .item::before{display:none}
+    .date-badge{background:transparent;border:none;border-right:1px solid var(--line);border-radius:0;padding:2px 12px 2px 0}
+    .tag{border-radius:3px;border:none}
+    .item-actions{border-top:none;padding-top:10px}
+    .item-actions button{border-radius:4px}
+    .post-img{border-radius:4px}
+    .edit-box,.agree-box,.chat-lock,.chat-log,.kv,.target-summary{border-radius:4px;background:#fff;box-shadow:none}
+    .msg{border-radius:4px}
+    .msg.mine{background:var(--red);border-radius:4px}
+    .notice{padding:12px 0;margin:0;border-bottom:1px solid var(--line)}
+    .bottom-nav{left:0;right:0;bottom:0;max-width:none;background:#fff;backdrop-filter:none;border:none;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding-bottom:env(safe-area-inset-bottom)}
+    .bottom-nav-inner{padding:0}
+    .nav-btn{border-radius:0;padding:9px 2px 8px}
+    .nav-btn.active{color:var(--red);background:transparent;box-shadow:inset 0 2px 0 var(--red)}
+    @media(max-width:480px){.panel{padding:16px 0}}
+
+    /* ===== チケプラ/チケット流通へ一段寄せ: カテゴリナビ・検索ボックス・見出し帯・表形式リスト ===== */
+    .header-inner{padding:8px 12px}
+    .logo{font-size:18px}
+    .logo-mark{width:28px;height:28px;font-size:15px}
+    .logo small{display:inline;margin-left:8px;font-size:9.5px}
+    .badge{padding:3px 7px;font-size:11.5px}
+    .header-btn{padding:5px 9px;font-size:12px}
+    main{padding:0 12px}
+    /* カテゴリナビ（既存チップの置き換え、横スクロール） */
+    .category-nav{border-bottom:2px solid var(--red);margin:0 -12px}
+    .filter-chips{display:flex;flex-wrap:nowrap;gap:0;margin:0;overflow-x:auto;scrollbar-width:none}
+    .filter-chips::-webkit-scrollbar{display:none}
+    .filter-chips button{flex:0 0 auto;padding:10px 13px;font-size:13px;border:none;border-right:1px solid var(--line);border-radius:0;background:#fff;color:var(--ink)}
+    .filter-chips button.active{color:var(--red);box-shadow:inset 0 -3px 0 var(--red);background:#fdf6f4}
+    /* 検索ボックス（薄グレー帯） */
+    .search-box{background:#f4f1ef;border-bottom:1px solid var(--line);margin:0 -12px;padding:12px}
+    .search-box .toolbar{margin:0;flex-wrap:nowrap}
+    .toolbar input{flex:1 1 auto;padding:10px 12px;font-size:15px;border-color:#a89d97}
+    .toolbar button{flex:0 0 auto;padding:10px 12px;background:#fff}
+    /* セクション見出し帯 */
+    .panel{padding:0 0 18px;border-bottom:none}
+    .panel-head{background:#f4f1ef;border-left:4px solid var(--red);margin:18px -12px 0;padding:8px 12px;align-items:center}
+    .panel-title{font-size:15px}
+    .panel-title::before{display:none}
+    #posts-count{font-weight:900;color:var(--red);font-size:14px}
+    /* 一覧の列見出し */
+    .list-head{display:flex;gap:12px;padding:8px 0 6px;border-bottom:2px solid #d8d0cb;font-size:11px;font-weight:800;color:var(--muted)}
+    .list-head .lh-date{flex:0 0 64px}
+    .list-head .lh-main{flex:1}
+    .list-head .lh-sort{flex:0 0 auto}
+    /* 募集行: 表のように揃う密度 */
+    .item{padding:11px 0;gap:6px}
+    .item-main{gap:12px}
+    .date-badge{flex:0 0 64px;align-items:flex-start;justify-content:flex-start;padding:1px 10px 0 0;color:var(--ink)}
+    .date-badge .yr{order:1;font-size:10.5px}
+    .date-badge .md{order:2;font-size:17px;color:var(--red-deep)}
+    .date-badge .dow{order:3;font-size:11px}
+    .item-body{gap:2px}
+    .swap-text{font-size:15px}
+    .venue-line{font-size:12.5px;color:var(--ink);font-weight:400}
+    .tag-row{gap:4px;margin-top:4px}
+    .tag{font-size:11px;padding:1px 6px;background:#f4f1ef;color:var(--ink)}
+    .tag.policy{background:#fdf6f4;color:#8c2f36;font-weight:900}
+    .meta{font-size:12px}
+    .item-top{justify-content:flex-start;gap:8px;font-size:11.5px;margin-top:4px}
+    .item-top .badge{padding:1px 6px;font-size:11px}
+    .item-actions{justify-content:flex-end;padding-top:7px}
+    .item-actions button{border-radius:3px}
+    .notice{margin:0 -12px;padding:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fdfaf8}
+    label{font-size:12px}
+    input,select,textarea{padding:10px 12px}
+    @media(max-width:480px){.panel{padding:0 0 16px}.badge{max-width:110px}}
+    #tab-board .panel{display:flex;flex-direction:column}
+    #tab-board .search-box{order:-1}
+    #tab-board .panel-head{margin-top:0}
   </style>
 </head>
 <body>
@@ -134,14 +266,39 @@
   </header>
 
   <main>
-    <section class="hero">
-      <p class="hero-kicker">ワンマン招待枠 交換マッチング</p>
-      <h1>行きたいワンマン、<br />枠を交換して行こう。</h1>
-      <p>招待枠を出したい人と、参加したい人をつなぐ場所。条件をすり合わせて合意できたら、メッセージで当日の段取りまで決められます。</p>
-      <div class="hero-steps"><span>1. 募集を探す</span><span>2. 条件を合わせて合意</span><span>3. メッセージで段取り</span></div>
-    </section>
+    <nav class="category-nav" aria-label="条件で絞り込む">
+      <div class="filter-chips">
+        <button type="button" data-category="all" class="active">すべて</button>
+        <button type="button" data-category="benefit">特典付き</button>
+        <button type="button" data-category="oneman">ワンマン</button>
+        <button type="button" data-category="birthday">生誕祭</button>
+        <button type="button" data-category="other">その他</button>
+      </div>
+    </nav>
 
-    <div class="notice">
+
+<section id="tab-board">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">ワンマン招待交換一覧（開催日が近い順）</h2>
+          <span class="muted" id="posts-count"></span>
+        </div>
+        <div class="search-box">
+          <div class="toolbar">
+            <input id="search-input" type="search" placeholder="グループ名・会場・特典・メモ・投稿者で検索..." />
+            <button class="secondary" id="btn-clear-search" type="button">クリア</button>
+            <button class="secondary" id="btn-reload-posts" type="button">更新</button>
+          </div>
+        </div>
+        <div class="list-head" aria-hidden="true">
+          <span class="lh-date">開催日</span>
+          <span class="lh-main">公演名・会場・条件</span>
+          <span class="lh-sort">開催日が近い順</span>
+        </div>
+        <div id="posts-list" class="muted">読み込み中...</div>
+      </div>
+    </section>
+<div class="notice">
       チケット転売・決済仲介は行いません。参加したいライブを選んだあと、双方の合意が完了するとメッセージができるようになります。実績は当日にお互いが評価を送信したときに加算されます。
     </div>
 
@@ -190,21 +347,6 @@
         <button class="primary" id="btn-update-password" type="button">パスワードを変更する</button>
       </div>
       <div class="status-msg" id="recovery-status" role="status" aria-live="polite"></div>
-    </section>
-
-    <section id="tab-board">
-      <div class="panel">
-        <div class="panel-head">
-          <h2 class="panel-title">ワンマン招待交換一覧（開催日が近い順）</h2>
-          <span class="muted" id="posts-count"></span>
-        </div>
-        <div class="toolbar">
-          <input id="search-input" type="search" placeholder="グループ名・会場・特典・メモ・投稿者で検索..." />
-          <button class="secondary" id="btn-clear-search" type="button">クリア</button>
-          <button class="secondary" id="btn-reload-posts" type="button">更新</button>
-        </div>
-        <div id="posts-list" class="muted">読み込み中...</div>
-      </div>
     </section>
 
     <section id="tab-post" class="hidden">
@@ -388,6 +530,7 @@
     let activeMatch = null;
     let msgChannel = null;
     let allPosts = [];
+    let activeCategory = "all";
     const postMap = new Map();
     const userMap = new Map();
 
@@ -573,26 +716,44 @@
       });
     }
 
+    // カテゴリ判定: 公演名・メモ等のテキストと招待特典欄から判定する
+    function postCategoryFlags(p) {
+      const text = [p.offer_group, p.want_group, p.memo].join(" ").toLowerCase();
+      const benefit = String(p.benefit_summary || "").trim();
+      return {
+        benefit: benefit !== "" && !["-", "なし", "無し", "特典なし", "未定"].includes(benefit),
+        oneman: /ワンマン|one\s*man|単独公演/.test(text),
+        birthday: /生誕|バースデー|birthday/.test(text)
+      };
+    }
+
+    function matchesCategory(p) {
+      if (activeCategory === "all") return true;
+      const flags = postCategoryFlags(p);
+      if (activeCategory === "other") return !flags.oneman && !flags.birthday;
+      return !!flags[activeCategory];
+    }
+
     function renderPosts() {
       const q = (searchInput.value || "").trim().toLowerCase();
       const sorted = sortByNearestDate(allPosts);
 
-      const filtered = q
-        ? sorted.filter(p => {
-            const author = userMap.get(p.author_id);
-            const hay = [
-              p.offer_group, p.want_group, p.event_date, p.venue,
-              p.benefit_summary, p.memo, author?.display_name, author?.x_handle
-            ].join(" ").toLowerCase();
-            return hay.includes(q);
-          })
-        : sorted;
+      const filtered = sorted.filter(p => {
+        if (!matchesCategory(p)) return false;
+        if (!q) return true;
+        const author = userMap.get(p.author_id);
+        const hay = [
+          p.offer_group, p.want_group, p.event_date, p.venue,
+          p.benefit_summary, p.memo, author?.display_name, author?.x_handle
+        ].join(" ").toLowerCase();
+        return hay.includes(q);
+      });
 
       postsCount.textContent = `${filtered.length}件`;
 
       if (filtered.length === 0) {
         postsList.className = "empty-state";
-        postsList.innerHTML = q
+        postsList.innerHTML = (q || activeCategory !== "all")
           ? '<span class="empty-icon" aria-hidden="true">🔍</span>検索条件に合う募集はありません。<br />グループ名や会場名を変えて探してみてください。'
           : '<span class="empty-icon" aria-hidden="true">🎟️</span>まだ募集はありません。<br />最初の招待枠を出してみませんか？';
         return;
@@ -648,16 +809,28 @@
           `
           : "";
 
+        const dObj = p.event_date ? new Date(p.event_date + "T00:00:00") : null;
+        const dow = dObj ? "日月火水木金土"[dObj.getDay()] + "曜" : "";
+        const md = dObj ? `${dObj.getMonth() + 1}/${dObj.getDate()}` : "未定";
+        const yr = dObj ? `${dObj.getFullYear()}` : "";
         return `
           <div class="item" data-post-card="${p.id}">
-            <div class="item-top">
-              <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
-              <span class="badge brand">実績 ${count}</span>
+            <div class="item-main">
+              <div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span></div>
+              <div class="item-body">
+                <div class="swap-text">${esc(p.offer_group)}</div>
+                <div class="venue-line">${esc(p.venue || "会場未定")}</div>
+                <div class="tag-row">
+                  <span class="tag policy">${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</span>
+                  <span class="tag">特典: ${esc(p.benefit_summary || "-")}</span>
+                </div>
+                ${memoHtml}
+                <div class="item-top">
+                  <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
+                  <span class="badge brand">実績 ${count}</span>
+                </div>
+              </div>
             </div>
-            <div class="swap-text">${esc(p.offer_group)}</div>
-            <div class="meta">${esc(p.event_date || "日程未定")} / ${esc(p.venue || "会場未定")} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
-            <div class="meta">特典: ${esc(p.benefit_summary || "-")}</div>
-            ${memoHtml}
             ${imageHtml}
             <div class="item-actions">${applyHtml}${ownerActions}</div>
             ${editBoxHtml}
@@ -1320,8 +1493,17 @@
     };
 
     searchInput.oninput = renderPosts;
+    document.querySelectorAll("[data-category]").forEach(chip => {
+      chip.onclick = () => {
+        activeCategory = chip.dataset.category;
+        document.querySelectorAll("[data-category]").forEach(c => c.classList.toggle("active", c === chip));
+        renderPosts();
+      };
+    });
     document.getElementById("btn-clear-search").onclick = () => {
       searchInput.value = "";
+      activeCategory = "all";
+      document.querySelectorAll("[data-category]").forEach(c => c.classList.toggle("active", c.dataset.category === "all"));
       renderPosts();
     };
     document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
