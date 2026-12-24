@@ -193,6 +193,15 @@
       color: var(--muted);
       margin-bottom: 8px;
     }
+    .post-img {
+      max-width: 100%;
+      max-height: 260px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      display: block;
+      margin: 8px 0;
+    }
     .edit-box {
       margin-top: 10px;
       padding: 10px;
@@ -260,7 +269,6 @@
     .muted { color: var(--muted); font-size: 13px; }
     .hidden { display: none !important; }
 
-    /* 下部4ボタン固定ナビ */
     .bottom-nav {
       position: fixed;
       left: 0;
@@ -314,7 +322,6 @@
       チケット転売・決済仲介は行いません。精算方法・集合場所・新規レギュレーションはマッチ後の合意カードで双方確認してください。
     </div>
 
-    <!-- 未ログイン時のみ表示（ログイン中は非表示） -->
     <section class="panel" id="auth-box">
       <div class="panel-head">
         <h2 class="panel-title">ログイン</h2>
@@ -362,9 +369,9 @@
         <label>招待特典</label>
         <input id="benefit_summary" placeholder="例：写メ券 / 囲み" />
         <label>メモ</label>
-<input id="memo" placeholder="例：整理番号相談可 / 当日手渡し希望" />
-<label>画像添付（任意）</label>
-<input id="post_image" type="file" accept="image/*" />
+        <input id="memo" placeholder="例：整理番号相談可 / 当日手渡し希望" />
+        <label>画像添付（任意）</label>
+        <input id="post_image" type="file" accept="image/*" />
         <label>チケット代</label>
         <select id="ticket_policy">
           <option value="negotiable">要相談</option>
@@ -374,6 +381,7 @@
         <div style="margin-top:12px;">
           <button class="primary" id="btn-post" type="button">投稿する</button>
         </div>
+        <div class="muted" id="post-status" style="margin-top:8px;"></div>
       </div>
     </section>
 
@@ -584,6 +592,21 @@
       }
     }
 
+    async function uploadPostImage(file) {
+      if (!file || !currentUser) return null;
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const path = `${currentUser.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+
+      const { error } = await supabase.storage
+        .from("post-images")
+        .upload(path, file, { upsert: false });
+
+      if (error) throw new Error("画像アップロードエラー: " + error.message);
+
+      const { data } = supabase.storage.from("post-images").getPublicUrl(path);
+      return data.publicUrl;
+    }
+
     async function deletePost(postId) {
       if (!currentUser) return alert("ログインしてください");
       if (!confirm("この募集を削除しますか？")) return;
@@ -605,6 +628,7 @@
         event_date: cardEl.querySelector('[data-field="event_date"]').value,
         venue: cardEl.querySelector('[data-field="venue"]').value.trim(),
         benefit_summary: cardEl.querySelector('[data-field="benefit_summary"]').value.trim(),
+        memo: cardEl.querySelector('[data-field="memo"]').value.trim() || null,
         ticket_policy: cardEl.querySelector('[data-field="ticket_policy"]').value,
       };
       const { error } = await supabase
@@ -646,6 +670,11 @@
             ? `<span class="badge">自分の募集</span>`
             : `<button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:7px 14px;">応募する</button>`;
 
+        const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
+        const imageHtml = p.image_url
+          ? `<img class="post-img" src="${esc(p.image_url)}" alt="添付画像" />`
+          : "";
+
         const ownerActions = isOwner
           ? `
             <div class="row" style="margin-top:8px; max-width:240px;">
@@ -661,6 +690,8 @@
               </div>
               <label>招待特典</label>
               <input data-field="benefit_summary" value="${esc(p.benefit_summary)}" />
+              <label>メモ</label>
+              <input data-field="memo" value="${esc(p.memo || "")}" />
               <label>チケット代</label>
               <select data-field="ticket_policy">
                 <option value="negotiable" ${p.ticket_policy === "negotiable" ? "selected" : ""}>要相談</option>
@@ -687,6 +718,8 @@
             </div>
             <div class="swap-text">${titleText}</div>
             <div class="meta">${esc(p.event_date)} / ${esc(p.venue)} / 特典: ${esc(p.benefit_summary)} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
+            ${memoHtml}
+            ${imageHtml}
             <div>${applyHtml}</div>
             ${ownerActions}
           </div>
@@ -990,17 +1023,37 @@
 
     document.getElementById("btn-post").onclick = async () => {
       if (!currentUser) return alert("ログインしてください");
+      const postStatus = document.getElementById("post-status");
+      const file = document.getElementById("post_image").files[0];
+
+      postStatus.textContent = file ? "画像をアップロード中..." : "投稿中...";
+      let imageUrl = null;
+      try {
+        if (file) imageUrl = await uploadPostImage(file);
+      } catch (e) {
+        postStatus.textContent = e.message;
+        return alert(e.message);
+      }
+
       const payload = {
         author_id: currentUser.id,
-        offer_group: document.getElementById("offer_group").value,
+        offer_group: document.getElementById("offer_group").value.trim(),
         want_group: "",
         event_date: document.getElementById("event_date").value,
-        venue: document.getElementById("venue").value,
-        benefit_summary: document.getElementById("benefit_summary").value,
+        venue: document.getElementById("venue").value.trim(),
+        benefit_summary: document.getElementById("benefit_summary").value.trim(),
+        memo: document.getElementById("memo").value.trim() || null,
+        image_url: imageUrl,
         ticket_policy: document.getElementById("ticket_policy").value,
       };
       const { error } = await supabase.from("posts").insert(payload);
-      if (error) return alert("投稿エラー: " + error.message);
+      if (error) {
+        postStatus.textContent = "投稿エラー: " + error.message;
+        return alert("投稿エラー: " + error.message);
+      }
+
+      postStatus.textContent = "";
+      document.getElementById("post_image").value = "";
       await loadPosts();
       switchTab("board");
     };
