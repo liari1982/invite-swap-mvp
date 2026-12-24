@@ -71,16 +71,16 @@
     .nav-inner {
       max-width: 860px;
       margin: 0 auto;
-      padding: 0 16px;
+      padding: 0 12px;
       display: flex;
-      gap: 4px;
+      gap: 2px;
       overflow-x: auto;
     }
     .nav-btn {
       background: none;
       border: none;
       border-bottom: 3px solid transparent;
-      padding: 11px 14px;
+      padding: 11px 12px;
       font-size: 14px;
       font-weight: 700;
       color: var(--muted);
@@ -127,6 +127,27 @@
       font-size: 15px;
       font-weight: 800;
       margin: 0;
+    }
+    .subtabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .subtab-btn {
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #f8f9fa;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .subtab-btn.active {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand);
     }
     label {
       display: block;
@@ -238,8 +259,7 @@
   <nav>
     <div class="nav-inner">
       <button class="nav-btn active" data-tab="board" type="button">募集一覧</button>
-      <button class="nav-btn" data-tab="offer" type="button">招待する</button>
-      <button class="nav-btn" data-tab="join" type="button">招待に参加する</button>
+      <button class="nav-btn" data-tab="post" type="button">募集を出す</button>
       <button class="nav-btn hidden" data-tab="account" id="nav-account" type="button">アカウント</button>
     </div>
   </nav>
@@ -281,71 +301,72 @@
       </div>
     </section>
 
-    <section id="tab-offer" class="hidden">
+    <section id="tab-post" class="hidden">
       <div class="panel">
         <div class="panel-head">
-          <h2 class="panel-title">招待する（枠を出す）</h2>
+          <h2 class="panel-title">募集を出す</h2>
         </div>
-        <label>出す側（自分が招待できるグループ・枠）</label>
-        <input id="offer_group" placeholder="例：〇〇グループ ワンマン招待枠" />
-        <label>求める側（交換・参加したいグループ）</label>
-        <input id="want_group" placeholder="例：△△グループ ワンマン / 同日相談" />
-        <div class="row">
-          <div>
-            <label>開催日</label>
-            <input id="offer_date" type="date" />
-          </div>
-          <div>
-            <label>会場</label>
-            <input id="offer_venue" placeholder="例：Spotify O-WEST" />
-          </div>
-        </div>
-        <label>招待特典</label>
-        <input id="offer_benefit" placeholder="例：写メ券 / 囲み" />
-        <label>チケット代</label>
-        <select id="offer_policy">
-          <option value="negotiable">要相談</option>
-          <option value="self_pay">自己負担</option>
-          <option value="host_pay">招待側負担</option>
-        </select>
-        <div style="margin-top:12px;">
-          <button class="primary" id="btn-post-offer" type="button">招待募集を投稿する</button>
-        </div>
-        <div class="muted" id="offer-status" style="margin-top:8px;"></div>
-      </div>
-    </section>
 
-    <section id="tab-join" class="hidden">
-      <div class="panel">
-        <div class="panel-head">
-          <h2 class="panel-title">招待に参加する（枠を求める）</h2>
+        <div class="subtabs">
+          <button class="subtab-btn active" data-subtab="offer" type="button">招待する</button>
+          <button class="subtab-btn" data-subtab="join" type="button">招待に参加する</button>
         </div>
-        <label>参加したいグループ・ワンマン</label>
-        <input id="join_want_group" placeholder="例：△△グループ ワンマン招待に参加したい" />
-        <label>出せる側（お返し・相談できる枠があれば）</label>
-        <input id="join_offer_group" placeholder="例：相談 / 〇〇グループ枠あり" />
-        <div class="row">
-          <div>
-            <label>開催日</label>
-            <input id="join_date" type="date" />
+
+        <!-- 招待する（求める側なし） -->
+        <div id="subtab-offer">
+          <label>出す側（自分が招待できるグループ・枠）</label>
+          <input id="offer_group" placeholder="例：〇〇グループ ワンマン招待枠" />
+          <div class="row">
+            <div>
+              <label>開催日</label>
+              <input id="offer_date" type="date" />
+            </div>
+            <div>
+              <label>会場</label>
+              <input id="offer_venue" placeholder="例：Spotify O-WEST" />
+            </div>
           </div>
-          <div>
-            <label>会場</label>
-            <input id="join_venue" placeholder="例：Spotify O-WEST" />
+          <label>招待特典</label>
+          <input id="offer_benefit" placeholder="例：写メ券 / 囲み" />
+          <label>チケット代</label>
+          <select id="offer_policy">
+            <option value="negotiable">要相談</option>
+            <option value="self_pay">自己負担</option>
+            <option value="host_pay">招待側負担</option>
+          </select>
+          <div style="margin-top:12px;">
+            <button class="primary" id="btn-post-offer" type="button">招待募集を投稿する</button>
           </div>
+          <div class="muted" id="offer-status" style="margin-top:8px;"></div>
         </div>
-        <label>希望・メモ</label>
-        <input id="join_benefit" placeholder="例：新規入場可 / 集合時間相談可" />
-        <label>チケット代</label>
-        <select id="join_policy">
-          <option value="negotiable">要相談</option>
-          <option value="self_pay">自己負担</option>
-          <option value="host_pay">招待側負担</option>
-        </select>
-        <div style="margin-top:12px;">
-          <button class="primary" id="btn-post-join" type="button">参加希望を投稿する</button>
+
+        <!-- 招待に参加する -->
+        <div id="subtab-join" class="hidden">
+          <label>参加したいグループ・ワンマン</label>
+          <input id="join_want_group" placeholder="例：△△グループ ワンマン招待に参加したい" />
+          <div class="row">
+            <div>
+              <label>開催日</label>
+              <input id="join_date" type="date" />
+            </div>
+            <div>
+              <label>会場</label>
+              <input id="join_venue" placeholder="例：Spotify O-WEST" />
+            </div>
+          </div>
+          <label>希望・メモ</label>
+          <input id="join_benefit" placeholder="例：新規入場可 / 集合時間相談可" />
+          <label>チケット代</label>
+          <select id="join_policy">
+            <option value="negotiable">要相談</option>
+            <option value="self_pay">自己負担</option>
+            <option value="host_pay">招待側負担</option>
+          </select>
+          <div style="margin-top:12px;">
+            <button class="primary" id="btn-post-join" type="button">参加希望を投稿する</button>
+          </div>
+          <div class="muted" id="join-status" style="margin-top:8px;"></div>
         </div>
-        <div class="muted" id="join-status" style="margin-top:8px;"></div>
       </div>
     </section>
 
@@ -400,7 +421,7 @@
       host_pay: "チケ代：招待側負担"
     };
 
-    const JOIN_PREFIX = "[参加希望] ";
+    const JOIN_PREFIX = "[参加希望]";
 
     function esc(str) {
       return String(str ?? "")
@@ -410,31 +431,40 @@
     }
 
     function detectKind(post) {
-      const offer = String(post.offer_group || "");
-      return offer.startsWith(JOIN_PREFIX) ? "join" : "offer";
+      return String(post.offer_group || "").startsWith(JOIN_PREFIX) ? "join" : "offer";
     }
 
     function switchTab(tab) {
-      const protectedTabs = new Set(["offer", "join", "account"]);
-      const target = (protectedTabs.has(tab) && !currentUser) ? "board" : tab;
+      const target = ((tab === "post" || tab === "account") && !currentUser) ? "board" : tab;
       document.getElementById("tab-board").classList.toggle("hidden", target !== "board");
-      document.getElementById("tab-offer").classList.toggle("hidden", target !== "offer");
-      document.getElementById("tab-join").classList.toggle("hidden", target !== "join");
+      document.getElementById("tab-post").classList.toggle("hidden", target !== "post");
       document.getElementById("tab-account").classList.toggle("hidden", target !== "account");
       document.querySelectorAll(".nav-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.tab === target);
       });
     }
 
+    function switchSubTab(subtab) {
+      document.getElementById("subtab-offer").classList.toggle("hidden", subtab !== "offer");
+      document.getElementById("subtab-join").classList.toggle("hidden", subtab !== "join");
+      document.querySelectorAll(".subtab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.subtab === subtab);
+      });
+    }
+
     document.querySelectorAll(".nav-btn").forEach(btn => {
       btn.onclick = () => {
         const tab = btn.dataset.tab;
-        if ((tab === "offer" || tab === "join" || tab === "account") && !currentUser) {
+        if ((tab === "post" || tab === "account") && !currentUser) {
           alert("先にログインしてください");
           return;
         }
         switchTab(tab);
       };
+    });
+
+    document.querySelectorAll(".subtab-btn").forEach(btn => {
+      btn.onclick = () => switchSubTab(btn.dataset.subtab);
     });
 
     document.querySelectorAll(".filter-btn").forEach(btn => {
@@ -540,10 +570,9 @@
           ? `<div style="margin-top:8px;"><button class="danger" type="button" data-delete-post="${p.id}" style="width:auto; padding:5px 12px; font-size:12.5px;">削除</button></div>`
           : "";
 
-        const cleanOffer = String(p.offer_group || "").replace(JOIN_PREFIX, "");
         const titleText = kind === "join"
-          ? `${esc(p.want_group)}（お返し：${esc(cleanOffer || "相談")}）`
-          : `${esc(cleanOffer)} ⇄ ${esc(p.want_group)}`;
+          ? esc(p.want_group)
+          : esc(p.offer_group);
 
         return `
           <div class="item">
@@ -610,11 +639,11 @@
 
       const payload = {
         author_id: currentUser.id,
-        offer_group: document.getElementById("offer_group").value,
-        want_group: document.getElementById("want_group").value,
+        offer_group: document.getElementById("offer_group").value.trim(),
+        want_group: "",
         event_date: document.getElementById("offer_date").value,
-        venue: document.getElementById("offer_venue").value,
-        benefit_summary: document.getElementById("offer_benefit").value,
+        venue: document.getElementById("offer_venue").value.trim(),
+        benefit_summary: document.getElementById("offer_benefit").value.trim(),
         ticket_policy: document.getElementById("offer_policy").value,
       };
       const { error } = await supabase.from("posts").insert(payload);
@@ -634,14 +663,13 @@
       const statusEl = document.getElementById("join-status");
       statusEl.textContent = "投稿中...";
 
-      const rawOffer = document.getElementById("join_offer_group").value.trim();
       const payload = {
         author_id: currentUser.id,
-        offer_group: JOIN_PREFIX + (rawOffer || "相談"),
-        want_group: document.getElementById("join_want_group").value,
+        offer_group: JOIN_PREFIX,
+        want_group: document.getElementById("join_want_group").value.trim(),
         event_date: document.getElementById("join_date").value,
-        venue: document.getElementById("join_venue").value,
-        benefit_summary: document.getElementById("join_benefit").value,
+        venue: document.getElementById("join_venue").value.trim(),
+        benefit_summary: document.getElementById("join_benefit").value.trim(),
         ticket_policy: document.getElementById("join_policy").value,
       };
       const { error } = await supabase.from("posts").insert(payload);
