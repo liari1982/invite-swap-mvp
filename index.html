@@ -434,7 +434,10 @@
       <div class="panel hidden" id="chat-box">
         <div class="panel-head">
           <h2 class="panel-title" id="chat-title">合意画面＆メッセージ</h2>
-          <span class="badge status-negotiating" id="chat-status-badge">交渉中</span>
+          <span style="display:inline-flex; align-items:center; gap:8px;">
+            <span class="badge status-negotiating" id="chat-status-badge">交渉中</span>
+            <button class="secondary" id="btn-close-match" type="button" style="width:auto; padding:6px 12px;">閉じる</button>
+          </span>
         </div>
         <div class="chat-grid">
           <div class="agree-box">
@@ -1116,6 +1119,37 @@
         supabase.removeChannel(msgChannel);
         msgChannel = null;
       }
+    }
+
+    // 合意画面を閉じてマッチ一覧へ戻る。未保存の入力があるときだけ確認する。
+    async function closeMatch() {
+      if (activeMatch && currentUser) {
+        const isHost = activeMatch.host_id === currentUser.id;
+        const ag = activeMatch.agreement || {};
+        const bothAgreed = Boolean(ag.host_agreed) && Boolean(ag.guest_agreed);
+        const agreementDirty = !bothAgreed && agreementContentChanged(ag, agreementFieldValues(isHost, ag));
+        const inputDirty = Boolean(
+          document.getElementById("chat-input").value.trim() ||
+          chatImageFile ||
+          document.getElementById("review-comment").value.trim() ||
+          document.getElementById("cancel-reason").value.trim()
+        );
+        if ((agreementDirty || inputDirty) &&
+            !confirm("保存していない入力があります。閉じると入力内容は消えます。閉じますか？")) {
+          return;
+        }
+      }
+      activeMatch = null;
+      unsubscribeChat();
+      chatBox.classList.add("hidden");
+      document.getElementById("chat-input").value = "";
+      document.getElementById("review-comment").value = "";
+      document.getElementById("cancel-reason").value = "";
+      chatImageFile = null;
+      document.getElementById("chat-image").value = "";
+      renderImagePreview(document.getElementById("chat-image-preview"), null, () => {});
+      await loadMatches();
+      document.getElementById("matches-box").scrollIntoView({ behavior: "smooth" });
     }
 
     function renderTargetPostSummary(match) {
@@ -1895,6 +1929,7 @@
     document.getElementById("btn-submit-review").onclick = submitReview;
     document.getElementById("btn-toggle-cancel").onclick = toggleCancelAgreement;
     document.getElementById("btn-send").onclick = sendMessage;
+    document.getElementById("btn-close-match").onclick = closeMatch;
     document.getElementById("chat-image").onchange = (e) => {
       const file = e.target.files?.[0] || null;
       const err = validateMessageImage(file);
