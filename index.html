@@ -11,6 +11,14 @@
   <meta property="og:title" content="枠チェン｜ワンマン招待交換" />
   <meta property="og:description" content="地下アイドルのワンマン招待枠を交換できるマッチングサイト。" />
   <meta property="og:url" content="https://wakuchen.com/" />
+  <link rel="canonical" href="https://wakuchen.com/" />
+  <script>
+    // index.html付きで開かれた場合も、共有しやすいトップURLにそろえる
+    if (window.location.pathname.endsWith("/index.html")) {
+      const cleanPath = window.location.pathname.slice(0, -"index.html".length);
+      window.history.replaceState(null, "", cleanPath + window.location.search + window.location.hash);
+    }
+  </script>
   <meta name="twitter:card" content="summary" />
   <style>
     :root{
@@ -2284,7 +2292,7 @@
       return "エラーが発生しました（" + msg + "）。時間をおいてもう一度お試しください。";
     }
     const emailLooksValid = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-    const indexUrl = () => new URL("./index.html", window.location.href).href;
+    const indexUrl = () => new URL("./", window.location.href).href;
 
     function wirePwToggle(btnId, inputId) {
       const btn = document.getElementById(btnId);
