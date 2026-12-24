@@ -347,6 +347,11 @@
     .acc-email-row .kv-label{flex:0 0 64px}
     .acc-actions{margin-top:16px}
     .acc-logout{margin-top:10px}
+    /* マッチ一覧: 固定ヘッダーにパネル見出しが隠れないようにする */
+    #tab-matches .panel{scroll-margin-top:112px}
+    .match-direction{font-size:12.5px;font-weight:900;color:var(--red-deep)}
+    .match-exchange-line{font-size:12.5px;color:var(--muted);word-break:break-word}
+    .match-partner-line{font-size:13px;word-break:break-word}
   </style>
 </head>
 <body>
@@ -505,6 +510,14 @@
     </section>
 
     <section id="tab-matches" class="hidden">
+      <div class="panel" id="matches-box">
+        <div class="panel-head">
+          <h2 class="panel-title">自分のマッチ一覧</h2>
+          <button class="secondary" id="btn-reload-matches" type="button" style="width:auto; padding:6px 12px;">更新</button>
+        </div>
+        <div id="matches-list" class="muted">ログインすると表示されます</div>
+      </div>
+
       <div class="panel hidden" id="broadcast-box">
         <div class="panel-head">
           <h2 class="panel-title">一斉メッセージ</h2>
@@ -519,14 +532,6 @@
         </div>
         <p class="muted" style="margin:0 0 4px;">同じ募集で合意済みで、まだ評価していない参加者全員に、同じ評価をまとめて付けられます。</p>
         <div id="bulk-review-list"></div>
-      </div>
-
-      <div class="panel" id="matches-box">
-        <div class="panel-head">
-          <h2 class="panel-title">自分のマッチ一覧</h2>
-          <button class="secondary" id="btn-reload-matches" type="button" style="width:auto; padding:6px 12px;">更新</button>
-        </div>
-        <div id="matches-list" class="muted">ログインすると表示されます</div>
       </div>
 
       <div class="panel hidden" id="chat-box">
@@ -576,6 +581,7 @@
           </div>
         </div>
       </div>
+
     </section>
 
     <section id="tab-account" class="hidden">
@@ -718,6 +724,20 @@
         .replaceAll('"', "&quot;");
     }
 
+    // 表示名が未設定のユーザーは、DB側でメールアドレス由来の文字列が
+    // display_name に入っていることがある。そのまま出すとメールの一部が
+    // 公開されてしまうので、メール由来らしい値は未設定として扱う。
+    function publicName(user, fallback = "ユーザー") {
+      const name = String(user?.display_name || "").trim();
+      if (!name || name.includes("@")) return fallback;
+      if (/^[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9._-]+$/.test(name)) return fallback;
+      return name;
+    }
+    function handleTextOf(user) {
+      const h = String(user?.x_handle || "").replace(/^@+/, "").trim();
+      return h ? ` @${esc(h)}` : "";
+    }
+
     function switchTab(tab) {
       const needsLogin = (tab === "post" || tab === "matches" || tab === "account");
       const target = (needsLogin && !currentUser) ? "board" : tab;
@@ -787,7 +807,7 @@
 
     function renderAccountUI(user, me) {
       document.getElementById("acc-email").textContent = user?.email || "-";
-      const displayName = (me?.display_name || "").trim();
+      const displayName = publicName(me, "");
       const xHandle = (me?.x_handle || "").replace(/^@/, "").trim();
       document.getElementById("acc-profile-name").textContent = displayName || "ユーザー";
       document.getElementById("acc-profile-handle").textContent = xHandle ? `@${xHandle}` : "";
@@ -797,7 +817,7 @@
       document.getElementById("acc-good").textContent = myRating?.good_count ?? 0;
       document.getElementById("acc-ok").textContent = myRating?.ok_count ?? 0;
       document.getElementById("acc-bad").textContent = myRating?.bad_count ?? 0;
-      document.getElementById("acc-display-name").value = me?.display_name || "";
+      document.getElementById("acc-display-name").value = displayName;
       document.getElementById("acc-x-handle").value = me?.x_handle || "";
     }
 
@@ -909,7 +929,7 @@
         authBox.classList.add("hidden");
         await fetchUsersMap([user.id]);
         const me = userMap.get(user.id);
-        authBadge.textContent = user.email;
+        authBadge.textContent = publicName(me, "ログイン中");
         myCountBadge.textContent = `実績 ${me?.completed_count ?? 0}`;
         renderAccountUI(user, me);
         await loadMatches();
@@ -1291,7 +1311,7 @@
         const author = userMap.get(p.author_id);
         const hay = [
           p.offer_group, p.want_group, p.event_date, p.start_time, p.venue,
-          p.benefit_summary, p.memo, author?.display_name, author?.x_handle
+          p.benefit_summary, p.memo, publicName(author, ""), author?.x_handle
         ].join(" ").toLowerCase();
         return hay.includes(q);
       });
@@ -1335,7 +1355,7 @@
             </div>`
           : "";
         const sharedNoteHtml = (sharedPostId && p.id === sharedPostId)
-          ? `<div class="shared-invite-note">${esc(author?.display_name || "ユーザー")}さんからの招待です<small>自分の招待枠と交換するなら「交換申請」、交換なしで参加するなら「招待を受ける」を選んでください。</small></div>`
+          ? `<div class="shared-invite-note">${esc(publicName(author))}さんからの招待です<small>自分の招待枠と交換するなら「交換申請」、交換なしで参加するなら「招待を受ける」を選んでください。</small></div>`
           : "";
 
         const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
@@ -1401,7 +1421,7 @@
                 </div>
                 ${memoHtml}
                 <div class="item-top">
-                  <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
+                  <span>${esc(publicName(author))}${handleText}</span>
                   ${count > 0 ? `<span class="badge brand">実績 ${count}</span>` : ""}
                   ${ratingSummaryHtml(p.author_id)}
                 </div>
@@ -1546,6 +1566,26 @@
       await openMatch(data.id);
     }
 
+    // マッチ一覧・一斉メッセージ・一括評価で使う募集情報をそろえる。
+    // 初期表示では募集一覧より先にマッチが描画されることがあり、
+    // そのままだとライブ名・日程が出ないため、足りない分を取りに行く。
+    async function ensureMatchPosts(matches) {
+      const ids = [...new Set((matches || []).flatMap(m =>
+        [m.post_id, m.exchange_post_id || m.agreement?.exchange_post_id]).filter(Boolean))]
+        .filter(id => !postMap.has(id));
+      if (ids.length === 0) return;
+      const { data } = await supabase.from("posts").select("*").in("id", ids);
+      (data || []).forEach(post => postMap.set(post.id, post));
+    }
+
+    function matchDateBadgeHtml(post) {
+      const dObj = post?.event_date ? new Date(post.event_date + "T00:00:00") : null;
+      const dow = dObj ? "日月火水木金土"[dObj.getDay()] + "曜" : "";
+      const md = dObj ? `${dObj.getMonth() + 1}/${dObj.getDate()}` : "未定";
+      const yr = dObj ? `${dObj.getFullYear()}` : "";
+      return `<div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span>${formatStartTime(post?.start_time) ? `<span class="start-time">${esc(formatStartTime(post.start_time))}開演</span>` : ""}</div>`;
+    }
+
     async function loadMatches() {
       if (!currentUser) return;
       const { data: matches, error } = await supabase
@@ -1559,6 +1599,7 @@
         return;
       }
       allMatches = matches || [];
+      await ensureMatchPosts(allMatches);
       if (!matches || matches.length === 0) {
         await refreshBadges();
         renderBroadcast();
@@ -1575,22 +1616,39 @@
 
       matchesList.innerHTML = matches.map(m => {
         const isHost = m.host_id === currentUser.id;
-        const role = isHost ? "募集主" : "参加者";
-        const partner = userMap.get(isHost ? m.guest_id : m.host_id);
+        const partnerId = isHost ? m.guest_id : m.host_id;
+        const partner = userMap.get(partnerId);
         const post = postMap.get(m.post_id);
-        const handleText = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
+        const exchangePostId = m.exchange_post_id || m.agreement?.exchange_post_id;
+        const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
         const st = m.status || "negotiating";
         const isOpen = activeMatch && activeMatch.id === m.id;
-        const isExchange = m.agreement?.apply_type === "exchange" || Boolean(m.exchange_post_id || m.agreement?.exchange_post_id);
-        const applyTypeBadge = isExchange ? `<span class="item-badge">交換申請</span> ` : "";
+        const isExchange = m.agreement?.apply_type === "exchange" || Boolean(exchangePostId);
+        const direction = isHost ? "あなたが招待する側" : "あなたが招待される側";
+        const exchangeLine = isExchange
+          ? `<div class="match-exchange-line">交換：${exchangePost
+              ? `${esc(postDateText(exchangePost))} ${esc(exchangePost.offer_group)}（${esc(exchangePost.venue || "会場未定")}）`
+              : "相手の募集情報は合意画面で確認できます"}</div>`
+          : "";
+        const ratingText = ratingSummaryText(partnerId);
 
         return `
           <div class="item">
-            <div class="item-top">
-              <strong>${esc(post?.offer_group || "ライブ招待")}（${esc(partner?.display_name || "相手")}${handleText}）</strong>
-              <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
+            <div class="item-main">
+              ${matchDateBadgeHtml(post)}
+              <div class="item-body">
+                <div class="swap-text">${esc(post?.offer_group || "ライブ招待")}</div>
+                <div class="venue-line">${esc(post?.venue || "会場未定")}</div>
+                <div class="match-direction">${direction}${isExchange ? "（交換申請）" : ""}</div>
+                ${exchangeLine}
+                <div class="match-partner-line">相手：${esc(publicName(partner, "相手"))}${handleTextOf(partner)} / 実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</div>
+                <div class="item-top">
+                  <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
+                  ${newApplicationIds.has(m.id) ? `<span class="item-badge">新しい申込</span>` : ""}
+                  ${unreadByMatch.get(m.id) ? `<span class="item-badge">未読 ${unreadByMatch.get(m.id) > 99 ? "99+" : unreadByMatch.get(m.id)}</span>` : ""}
+                </div>
+              </div>
             </div>
-            <div class="meta">${applyTypeBadge}${newApplicationIds.has(m.id) ? `<span class="item-badge">新しい申込</span> ` : ""}${unreadByMatch.get(m.id) ? `<span class="item-badge">未読 ${unreadByMatch.get(m.id) > 99 ? "99+" : unreadByMatch.get(m.id)}</span> ` : ""}${role} / 相手の実績 ${partner?.completed_count ?? 0}${ratingSummaryText(isHost ? m.guest_id : m.host_id) ? `（${ratingSummaryText(isHost ? m.guest_id : m.host_id)}）` : ""}</div>
             <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
               ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
             </button>
@@ -1695,7 +1753,7 @@
       const partner = userMap.get(partnerId);
 
       document.getElementById("chat-title").textContent =
-        `合意画面＆メッセージ：${partner?.display_name || "相手"}（実績 ${partner?.completed_count ?? 0}${ratingSummaryText(partnerId) ? `・${ratingSummaryText(partnerId)}` : ""}）`;
+        `合意画面＆メッセージ：${publicName(partner, "相手")}（実績 ${partner?.completed_count ?? 0}${ratingSummaryText(partnerId) ? `・${ratingSummaryText(partnerId)}` : ""}）`;
       setStatusBadge(document.getElementById("chat-status-badge"), match.status);
 
       setReviewRating("good");
@@ -1959,7 +2017,7 @@
         return `
           <div class="item" data-broadcast-card="${postId}">
             <div class="item-top">
-              <strong>${esc(post?.offer_group || "ライブ招待")}</strong>
+              <strong>${esc(postDateText(post))} ${esc(post?.offer_group || "ライブ招待")}（${esc(post?.venue || "会場未定")}）</strong>
               <span class="badge brand">合意済み ${ms.length}人</span>
             </div>
             <div class="meta">送信先 ${ms.length}人</div>
@@ -2052,11 +2110,17 @@
     }
 
     // 一括評価の対象: 自分の募集で合意済み（agreed/completed）かつ
-    // 自分（募集主）がまだ評価していないマッチ。キャンセル・未合意・評価済みは除外
+    // 自分（募集主）がまだ評価していないマッチ。キャンセル・未合意・評価済みは除外。
+    // 当日評価なので、開催日当日以降の募集だけに出す（合意直後に出ると混乱するため）。
     function bulkReviewGroups() {
       const groups = new Map();
+      const today = new Date(); today.setHours(0, 0, 0, 0);
       allMatches
-        .filter(m => currentUser && m.host_id === currentUser.id && canChat(m) && !m.agreement?.host_review)
+        .filter(m => {
+          if (!currentUser || m.host_id !== currentUser.id || !canChat(m) || m.agreement?.host_review) return false;
+          const post = postMap.get(m.post_id);
+          return Boolean(post?.event_date) && new Date(post.event_date + "T00:00:00") <= today;
+        })
         .forEach(m => {
           if (!groups.has(m.post_id)) groups.set(m.post_id, []);
           groups.get(m.post_id).push(m);
@@ -2084,13 +2148,13 @@
           const partner = userMap.get(m.guest_id);
           const handleText = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
           const checked = checkedState.has(m.id) ? checkedState.get(m.id) : true;
-          return `<label><input type="checkbox" data-bulk-target="${postId}" value="${m.id}" ${checked ? "checked" : ""} />${esc(partner?.display_name || "相手")}${handleText}</label>`;
+          return `<label><input type="checkbox" data-bulk-target="${postId}" value="${m.id}" ${checked ? "checked" : ""} />${esc(publicName(partner, "相手"))}${handleText}</label>`;
         }).join("");
         const selectedCount = ms.filter(m => !checkedState.has(m.id) || checkedState.get(m.id)).length;
         return `
           <div class="item" data-bulk-review-card="${postId}">
             <div class="item-top">
-              <strong>${esc(post?.offer_group || "ライブ招待")}</strong>
+              <strong>${esc(postDateText(post))} ${esc(post?.offer_group || "ライブ招待")}（${esc(post?.venue || "会場未定")}）</strong>
               <span class="badge brand" data-bulk-count>対象 ${selectedCount}人</span>
             </div>
             <div class="bulk-review-targets">${targets}</div>
