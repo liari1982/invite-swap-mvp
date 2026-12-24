@@ -161,6 +161,8 @@
     .panel-title::before{width:4px;border-radius:0;background:var(--red)}
     input,select,textarea,button{border-radius:4px;border:1px solid #c9c0ba;background:#fff}
     input:focus,select:focus,textarea:focus{box-shadow:none;background:#fff}
+    input[readonly],textarea[readonly]{background:#f4f1ef;color:#6f6660}
+    .agree-note{font-size:12px;color:var(--muted);margin-top:6px}
     button.primary{background:var(--red);box-shadow:none}
     button.secondary{background:#fff}
     button.ok{background:#fff}
@@ -406,14 +408,14 @@
             <strong style="font-size:14px;">合意画面（条件・メモ）</strong>
             <div class="target-summary" id="target-post-summary">対象ライブ情報：-</div>
 
-            <label>交換条件・メモ（「代わりにこのライブに来てください」など）</label>
+            <label>交換条件（招待される側のみ記入可）</label>
             <textarea id="agree-request" placeholder="例：代わりに〇/〇の△△ワンマン招待に来てください。集合は17:30予定。"></textarea>
 
             <label>精算方法</label>
             <input id="agree-payment" placeholder="例：PayPay / 現地手渡し / 招待側負担" />
-            <label>集合場所・時間</label>
+            <label>集合場所・時間（招待する側のみ記入可）</label>
             <input id="agree-meetup" placeholder="例：17:30 上手扉前" />
-            <label>キャンセル連絡ルール</label>
+            <label>キャンセル連絡ルール（招待する側のみ記入可）</label>
             <input id="agree-cancel" placeholder="例：前日22時まで連絡" />
             <label class="check-row">
               <input id="agree-newbie" type="checkbox" />
@@ -424,20 +426,8 @@
               <button class="primary" id="btn-toggle-agree" type="button">合意する</button>
             </div>
             <div class="muted" id="agree-status" style="margin-top:8px;"></div>
+            <div class="agree-note" id="agree-permission-note"></div>
 
-            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
-              <strong style="font-size:13px;">当日評価（双方送信で完了＆実績加算）</strong>
-              <div class="row" style="margin-top:6px;">
-                <select id="review-rating">
-                  <option value="good">良い（問題なく交換できた）</option>
-                  <option value="ok">普通（おおむね問題なし）</option>
-                  <option value="bad">悪い（ドタキャン・条件相違など）</option>
-                </select>
-                <button class="ok" id="btn-submit-review" type="button">評価を送信</button>
-              </div>
-              <input id="review-comment" placeholder="ひとことメモ（任意・例：時間通りで助かりました）" style="margin-top:6px;" />
-              <div class="muted" id="review-status" style="margin-top:6px;"></div>
-            </div>
           </div>
 
           <div>
@@ -451,6 +441,19 @@
                 <input id="chat-input" placeholder="メッセージを入力..." />
                 <button class="primary" id="btn-send" type="button" style="flex:0 0 88px;">送信</button>
               </div>
+            </div>
+            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
+              <strong style="font-size:13px;">当日評価（双方送信で完了＆実績加算）</strong>
+              <div class="row" style="margin-top:6px;">
+                <select id="review-rating">
+                  <option value="good">良い（問題なく交換できた）</option>
+                  <option value="ok">普通（おおむね問題なし）</option>
+                  <option value="bad">悪い（ドタキャン・条件相違など）</option>
+                </select>
+                <button class="ok" id="btn-submit-review" type="button">評価を送信</button>
+              </div>
+              <input id="review-comment" placeholder="ひとことメモ（任意・例：時間通りで助かりました）" style="margin-top:6px;" />
+              <div class="muted" id="review-status" style="margin-top:6px;"></div>
             </div>
             <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
               <input id="cancel-reason" placeholder="キャンセル理由（例：体調不良 / 都合がつかなくなった）" style="margin-bottom:8px;" />
@@ -1061,6 +1064,8 @@
       const iCancelAgreed = isHost ? Boolean(ag.host_cancel_agreed) : Boolean(ag.guest_cancel_agreed);
       const partnerCancelAgreed = isHost ? Boolean(ag.guest_cancel_agreed) : Boolean(ag.host_cancel_agreed);
       const locked = match.status === "completed" || match.status === "cancelled";
+      const bothAgreed = Boolean(ag.host_agreed) && Boolean(ag.guest_agreed);
+      const agreementLocked = locked || bothAgreed;
 
       document.getElementById("agree-request").value = ag.exchange_request || "";
       document.getElementById("agree-payment").value = ag.payment_method || "";
@@ -1068,12 +1073,29 @@
       document.getElementById("agree-cancel").value = ag.cancel_policy || "";
       document.getElementById("agree-newbie").checked = Boolean(ag.newbie_rule_checked);
 
+      // 記入権限: 交換条件は招待される側(guest)のみ、
+      // 集合場所・時間とキャンセル連絡ルールは招待する側(host)のみ。
+      // 両方が合意したら合意画面は変更不可。
+      const requestInput = document.getElementById("agree-request");
+      const meetupInput = document.getElementById("agree-meetup");
+      const cancelPolicyInput = document.getElementById("agree-cancel");
+      requestInput.readOnly = agreementLocked || isHost;
+      meetupInput.readOnly = agreementLocked || !isHost;
+      cancelPolicyInput.readOnly = agreementLocked || !isHost;
+      document.getElementById("agree-payment").readOnly = agreementLocked;
+      document.getElementById("agree-newbie").disabled = agreementLocked;
+
       const toggleBtn = document.getElementById("btn-toggle-agree");
-      toggleBtn.disabled = match.status === "cancelled";
-      toggleBtn.textContent = iAgreed ? "合意を解除する" : "合意する";
+      toggleBtn.disabled = agreementLocked;
+      toggleBtn.textContent = bothAgreed ? "双方合意済み" : (iAgreed ? "合意を解除する" : "合意する");
       toggleBtn.className = iAgreed ? "secondary" : "primary";
 
-      document.getElementById("btn-save-agree").disabled = match.status === "cancelled";
+      document.getElementById("btn-save-agree").disabled = agreementLocked;
+      document.getElementById("agree-permission-note").textContent = bothAgreed
+        ? "双方が合意済みのため、合意画面の内容は変更できません。"
+        : (isHost
+          ? "あなたは招待する側です。集合場所・時間とキャンセル連絡ルールを記入できます。交換条件は相手（招待される側）が記入します。"
+          : "あなたは招待される側です。交換条件を記入できます。集合場所・時間とキャンセル連絡ルールは相手（招待する側）が記入します。");
 
       const myReview = isHost ? ag.host_review : ag.guest_review;
       const partnerReview = isHost ? ag.guest_review : ag.host_review;
@@ -1127,13 +1149,17 @@
       if (activeMatch.status === "cancelled") return alert("キャンセル済みのマッチは更新できません");
       const isHost = activeMatch.host_id === currentUser.id;
       const prev = activeMatch.agreement || {};
+      if (prev.host_agreed && prev.guest_agreed) {
+        return alert("双方が合意済みのため、合意画面の内容は変更できません");
+      }
 
+      // 自分が記入できる項目だけを画面から取り、相手の項目は保存済みの値を維持する
       const nextAgreement = {
         ...prev,
-        exchange_request: document.getElementById("agree-request").value.trim() || null,
+        exchange_request: isHost ? (prev.exchange_request ?? null) : (document.getElementById("agree-request").value.trim() || null),
         payment_method: document.getElementById("agree-payment").value.trim() || null,
-        meetup_place_time: document.getElementById("agree-meetup").value.trim() || null,
-        cancel_policy: document.getElementById("agree-cancel").value.trim() || null,
+        meetup_place_time: isHost ? (document.getElementById("agree-meetup").value.trim() || null) : (prev.meetup_place_time ?? null),
+        cancel_policy: isHost ? (document.getElementById("agree-cancel").value.trim() || null) : (prev.cancel_policy ?? null),
         newbie_rule_checked: document.getElementById("agree-newbie").checked,
         host_agreed: isHost && toggleMyAgreement ? !prev.host_agreed : Boolean(prev.host_agreed),
         guest_agreed: !isHost && toggleMyAgreement ? !prev.guest_agreed : Boolean(prev.guest_agreed),
