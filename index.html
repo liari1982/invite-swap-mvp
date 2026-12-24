@@ -458,6 +458,12 @@
     details.host-past>summary::-webkit-details-marker{display:none}
     details.host-past>summary .count{font-size:12px;font-weight:700}
     details.host-past>summary .toggle{margin-left:auto;font-size:12px;font-weight:800;color:var(--red-deep)}
+    /* カレンダー保存ボタン */
+    .cal-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+    .cal-btn{width:auto;background:#fff;border:1px solid #d8c9c4;color:var(--red-deep);padding:5px 8px;font-size:11.5px;white-space:nowrap;font-weight:800;cursor:pointer;box-shadow:none}
+    .cal-btn:active{background:#fdf3f2}
+    .agree-slot .cal-actions{margin:8px 0 2px}
+    .host-live-body>.cal-actions{margin:10px 0 2px}
     /* 成立ポップアップ */
     .established-backdrop{position:fixed;inset:0;z-index:60;background:rgba(40,25,25,.45);display:flex;align-items:center;justify-content:center;padding:20px}
     .established-backdrop.hidden{display:none}
@@ -714,6 +720,7 @@
           <div class="kv-val" id="acc-email">-</div>
         </div>
         <div class="acc-sec-label">プロフィール編集<small>募集カードに表示されます</small></div>
+        <div class="notice hidden" id="acc-name-notice">表示名が未設定です。合意一覧などで相手に「表示名未設定のユーザー」と表示されるので、表示名を設定してください。</div>
         <label for="acc-display-name">表示名</label>
         <input id="acc-display-name" type="text" placeholder="例：ゆき" />
         <label for="acc-x-handle">XのID（@なし）</label>
@@ -886,26 +893,168 @@
         .replaceAll('"', "&quot;");
     }
 
-    // 表示名が未設定のユーザーは、DB側でメールアドレス由来の文字列が
-    // display_name に入っていることがある。そのまま出すとメールの一部が
-    // 公開されてしまうので、メール由来らしい値は未設定として扱う。
+    // 表示名が未設定のユーザーは、以前はDB側でメールアドレス由来の文字列が
+    // display_name に入っていた（マイグレーション015で未設定は空文字に統一）。
+    // そのまま出すとメールの一部が公開されてしまうので、明らかにメール由来の
+    // 値は未設定として扱う。本人が設定した表示名はそのまま出す。
+    // 例: waku.chen.info / waku.chen.info+test（+付きエイリアス）/ waku_chen_info は隠す。
+    // 日本語を含む名前や、区切りが1つだけの英字名（yuki.otaku / yuki_otaku 等）は出す。
     function publicName(user, fallback = "ユーザー") {
       const name = String(user?.display_name || "").trim();
-      if (!name || name.includes("@")) return fallback;
-      // メールのローカル部らしい英数字列は表示名として出さない。
-      // 例: waku.chen.info / waku.chen.info+test（+付きエイリアス）/ waku_chen_info
-      // 日本語を含む名前や、区切りが1つだけの英字名（yuki_otaku 等）はそのまま出す。
-      if (/^[\x00-\x7F]+$/.test(name)) {
-        if (name.includes("+")) return fallback;
-        if (/^[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9._-]+$/.test(name)) return fallback;
-        if (/^[A-Za-z0-9]+([._-][A-Za-z0-9]+){2,}$/.test(name)) return fallback;
-      }
+      if (!name || name.includes("@") || name.includes("+")) return fallback;
+      if (/^[\x00-\x7F]+$/.test(name)
+          && /^[A-Za-z0-9]+([._-][A-Za-z0-9]+){2,}$/.test(name)) return fallback;
       return name;
     }
-    function handleTextOf(user) {
+    // 相手の表示ラベル（プレーンテキスト）。表示名があれば表示名＋X ID、
+    // 表示名が未設定でもX IDがあればX ID、どちらも無ければ理由が分かる文言。
+    function partnerNameText(user, fallback = "表示名未設定のユーザー") {
+      const name = publicName(user, "");
       const h = String(user?.x_handle || "").replace(/^@+/, "").trim();
-      return h ? ` @${esc(h)}` : "";
+      if (name) return h ? `${name} @${h}` : name;
+      return h ? `@${h}` : fallback;
     }
+    // 同上のHTML版（エスケープ済み）。
+    function partnerLabelHtml(user, fallback = "表示名未設定のユーザー") {
+      return esc(partnerNameText(user, fallback));
+    }
+
+    // ---- カレンダー保存（Googleカレンダー / ICS） ----
+    // 開演時間があるライブはその時刻から2時間、無いライブは終日として保存する。
+    // 時刻はAsia/Tokyo前提（GoogleはUTC変換、ICSはTZID指定）。
+    function calendarEvent(post, role, partner) {
+      if (!post?.event_date) return null;
+      const name = post.offer_group || "ライブ招待";
+      const partnerName = partner ? partnerNameText(partner) : "";
+      const lines = [
+        role === "host"
+          ? (partnerName ? `${partnerName}さんを招待します。` : "招待するライブです。")
+          : (partnerName ? `${partnerName}さんに招待されています。` : "招待されるライブです。"),
+      ];
+      if (post.benefit_summary) lines.push(`特典：${post.benefit_summary}`);
+      if (!formatStartTime(post.start_time)) lines.push("開演時間は未定です。");
+      lines.push("枠チェン：https://wakuchen.com/");
+      return {
+        title: role === "host" ? `招待：${name}` : name,
+        date: post.event_date,
+        startTime: formatStartTime(post.start_time),
+        location: post.venue || "",
+        description: lines.join("\n"),
+      };
+    }
+    function calDateParts(dateText, addDays = 0, addHours = 0) {
+      const [y, m, d] = dateText.split("-").map(Number);
+      const t = new Date(Date.UTC(y, m - 1, d + addDays, addHours));
+      const pad = (n) => String(n).padStart(2, "0");
+      return {
+        ymd: `${t.getUTCFullYear()}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}`,
+        hour: t.getUTCHours(),
+      };
+    }
+    function googleCalendarUrl(ev) {
+      let dates;
+      if (ev.startTime) {
+        const [hh, mm] = ev.startTime.split(":").map(Number);
+        // Asia/Tokyo（UTC+9）からUTCへ変換する
+        const start = calDateParts(ev.date, 0, hh - 9);
+        const end = calDateParts(ev.date, 0, hh - 9 + 2);
+        const pad = (n) => String(n).padStart(2, "0");
+        dates = `${start.ymd}T${pad(start.hour)}${pad(mm)}00Z/${end.ymd}T${pad(end.hour)}${pad(mm)}00Z`;
+      } else {
+        dates = `${calDateParts(ev.date).ymd}/${calDateParts(ev.date, 1).ymd}`;
+      }
+      const params = new URLSearchParams({
+        action: "TEMPLATE", text: ev.title, dates,
+        details: ev.description, location: ev.location,
+      });
+      return `https://calendar.google.com/calendar/render?${params}`;
+    }
+    function icsEscape(text) {
+      return String(text ?? "")
+        .replaceAll("\\", "\\\\").replaceAll(";", "\\;")
+        .replaceAll(",", "\\,").replaceAll("\n", "\\n");
+    }
+    function icsFold(line) {
+      // 75オクテットで折り返す（継続行は先頭に空白）
+      const out = [];
+      let cur = "", bytes = 0;
+      for (const ch of line) {
+        const n = new TextEncoder().encode(ch).length;
+        if (bytes + n > 73 && cur) { out.push(cur); cur = " "; bytes = 1; }
+        cur += ch; bytes += n;
+      }
+      out.push(cur);
+      return out.join("\r\n");
+    }
+    function buildIcs(ev, postId, role) {
+      const pad = (n) => String(n).padStart(2, "0");
+      const now = new Date();
+      const stamp = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`;
+      let dtStart, dtEnd;
+      if (ev.startTime) {
+        const [hh, mm] = ev.startTime.split(":").map(Number);
+        const start = calDateParts(ev.date);
+        const end = calDateParts(ev.date, 0, hh + 2);
+        dtStart = `DTSTART;TZID=Asia/Tokyo:${start.ymd}T${pad(hh)}${pad(mm)}00`;
+        dtEnd = `DTEND;TZID=Asia/Tokyo:${end.ymd}T${pad(end.hour)}${pad(mm)}00`;
+      } else {
+        dtStart = `DTSTART;VALUE=DATE:${calDateParts(ev.date).ymd}`;
+        dtEnd = `DTEND;VALUE=DATE:${calDateParts(ev.date, 1).ymd}`;
+      }
+      const lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//wakuchen//invite-swap//JA",
+        "BEGIN:VTIMEZONE", "TZID:Asia/Tokyo",
+        "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:+0900",
+        "TZOFFSETTO:+0900", "TZNAME:JST", "END:STANDARD", "END:VTIMEZONE",
+        "BEGIN:VEVENT",
+        `UID:${postId}-${role}@wakuchen.com`,
+        `DTSTAMP:${stamp}`, dtStart, dtEnd,
+        `SUMMARY:${icsEscape(ev.title)}`,
+        ...(ev.location ? [`LOCATION:${icsEscape(ev.location)}`] : []),
+        `DESCRIPTION:${icsEscape(ev.description)}`,
+        "URL:https://wakuchen.com/",
+        "END:VEVENT", "END:VCALENDAR",
+      ];
+      return lines.map(icsFold).join("\r\n") + "\r\n";
+    }
+    function calendarButtonsHtml(post, role, partnerId = "", allowPast = false) {
+      if (!post?.event_date) return "";
+      if (!allowPast) {
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        if (post.event_date < today) return "";
+      }
+      const label = esc(post.offer_group || "ライブ招待");
+      return `<div class="cal-actions">
+              <button class="cal-btn" type="button" data-cal-google data-post-id="${post.id}" data-cal-role="${role}" data-partner-id="${partnerId || ""}" aria-label="${label}をGoogleカレンダーに保存">📅 Googleカレンダー</button>
+              <button class="cal-btn" type="button" data-cal-ics data-post-id="${post.id}" data-cal-role="${role}" data-partner-id="${partnerId || ""}" aria-label="${label}をICSファイルで保存">ICSファイル</button>
+            </div>`;
+    }
+    // 行全体がタップ対象なので、キャプチャ段階で止めて合意画面を開かせない
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest?.("[data-cal-google],[data-cal-ics]");
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const post = postMap.get(btn.dataset.postId);
+      const partner = btn.dataset.partnerId ? userMap.get(btn.dataset.partnerId) : null;
+      const ev = calendarEvent(post, btn.dataset.calRole, partner);
+      if (!ev) return;
+      if (btn.hasAttribute("data-cal-google")) {
+        window.open(googleCalendarUrl(ev), "_blank", "noopener");
+        return;
+      }
+      const blob = new Blob([buildIcs(ev, post.id, btn.dataset.calRole)],
+        { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${ev.date}_${ev.title.replace(/[\\/:*?"<>|]/g, "_")}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }, true);
 
     function switchTab(tab) {
       const needsLogin = (tab === "post" || tab === "matches" || tab === "account");
@@ -981,7 +1130,8 @@
       document.getElementById("acc-email").textContent = user?.email || "-";
       const displayName = publicName(me, "");
       const xHandle = (me?.x_handle || "").replace(/^@/, "").trim();
-      document.getElementById("acc-profile-name").textContent = displayName || "ユーザー";
+      document.getElementById("acc-profile-name").textContent = displayName || "表示名未設定";
+      document.getElementById("acc-name-notice")?.classList.toggle("hidden", Boolean(displayName) || !user);
       document.getElementById("acc-profile-handle").textContent = xHandle ? `@${xHandle}` : "";
       document.getElementById("acc-avatar").textContent = displayName ? [...displayName][0] : "枠";
       document.getElementById("acc-count").textContent = me?.completed_count ?? 0;
@@ -1101,7 +1251,7 @@
         authBox.classList.add("hidden");
         await fetchUsersMap([user.id]);
         const me = userMap.get(user.id);
-        authBadge.textContent = publicName(me, "ログイン中");
+        authBadge.textContent = partnerNameText(me, "ログイン中");
         renderAccountUI(user, me);
         await loadMatches();
         subscribeBadges();
@@ -1509,7 +1659,6 @@
       postsList.innerHTML = filtered.map(p => {
         const author = userMap.get(p.author_id);
         const count = author?.completed_count ?? 0;
-        const handleText = author?.x_handle ? ` @${esc(author.x_handle)}` : "";
         const isOwner = currentUser && currentUser.id === p.author_id;
 
         const mine = myOpenPosts();
@@ -1531,7 +1680,7 @@
             </div>`
           : "";
         const sharedNoteHtml = (sharedPostId && p.id === sharedPostId)
-          ? `<div class="shared-invite-note">${esc(publicName(author))}さんからの招待です<small>自分の招待枠と交換するなら「交換申請」、交換なしで参加するなら「招待を受ける」を選んでください。</small></div>`
+          ? `<div class="shared-invite-note">${partnerLabelHtml(author, "ユーザー")}さんからの招待です<small>自分の招待枠と交換するなら「交換申請」、交換なしで参加するなら「招待を受ける」を選んでください。</small></div>`
           : "";
 
         const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
@@ -1597,7 +1746,7 @@
                 </div>
                 ${memoHtml}
                 <div class="item-top">
-                  <span>${esc(publicName(author))}${handleText}</span>
+                  <span>${partnerLabelHtml(author)}</span>
                   ${count > 0 ? `<span class="badge brand">実績 ${count}</span>` : ""}
                   ${ratingSummaryHtml(p.author_id)}
                 </div>
@@ -1997,7 +2146,7 @@
         else if (st === "agreed") statusHtml = `<span class="match-status agreed">合意済み</span>`;
         else statusHtml = `<span class="match-status done">${esc(statusLabel[st] || st)}</span>`;
 
-        const partnerLine = `相手 ${esc(publicName(partner, "相手"))}${handleTextOf(partner)}・実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}`;
+        const partnerLine = `${partnerLabelHtml(partner)}・実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}`;
 
         // 「招待するライブ」側のライブ単位表示用。自分が募集主のマッチだけを
         // そのライブの合意一覧に入れる。交換で自分が申請した場合は、成立後に
@@ -2017,9 +2166,9 @@
             html: `
           <div class="match-row${needsAction ? " needs-action" : ""}${isOpen ? " is-open" : ""}${ended ? " ended" : ""}"
                data-open-match="${m.id}" role="button" tabindex="0"
-               aria-label="${esc(publicName(partner, "相手"))}さんとの合意画面を開く">
+               aria-label="${esc(partnerNameText(partner))}さんとの合意画面を開く">
             <div class="match-main">
-              <div class="match-title">${esc(publicName(partner, "相手"))}${handleTextOf(partner)}</div>
+              <div class="match-title">${partnerLabelHtml(partner)}</div>
               <div class="match-sub">実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}${exchangeNote ? `・${exchangeNote}` : ""}</div>
             </div>
             <div class="match-side">
@@ -2057,9 +2206,10 @@
           </div>`,
           group, sortDate, needsAction, unread, isNew, showBadges, side, groupKey: m.id,
         });
-        const liveMain = (livePost) => `
+        const liveMain = (livePost, role) => `
               <div class="match-title">${esc(livePost?.offer_group || "ライブ招待")}</div>
-              <div class="match-sub">${esc(livePost?.venue || "会場未定")}・${partnerLine}</div>`;
+              <div class="match-sub">${esc(livePost?.venue || "会場未定")}・${partnerLine}</div>
+              ${calendarButtonsHtml(livePost, role, partnerId)}`;
 
         // 成立した交換（合意済み／終了でペアあり）は両ライブを1行ずつ出す
         if (pair && exchangePost && group !== "waiting") {
@@ -2070,7 +2220,7 @@
           const earliest = Math.min(...lives.map(l => dateOf(l.livePost) ?? Number.MAX_SAFE_INTEGER));
           return lives.map(({ livePost, isHost }) => makeRow({
             datePost: livePost,
-            mainHtml: liveMain(livePost),
+            mainHtml: liveMain(livePost, isHost ? "host" : "guest"),
             sortDate: dateOf(livePost) ?? Number.MAX_SAFE_INTEGER,
             showBadges: (dateOf(livePost) ?? Number.MAX_SAFE_INTEGER) === earliest,
             withdrawId: null,
@@ -2090,7 +2240,9 @@
             datePost: post,
             mainHtml: `
               <div class="match-live-line"><span class="live-date">${esc(postDateText(post))}</span> ${esc(post?.offer_group || "ライブ招待")}</div>
+              ${calendarButtonsHtml(post, iAmHost ? "host" : "guest", partnerId)}
               <div class="match-live-line"><span class="match-swap-mark">⇄</span><span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
+              ${calendarButtonsHtml(exchangePost, iAmHost ? "guest" : "host", partnerId)}
               <div class="match-sub">${venues.length ? esc([...new Set(venues)].join(" / ")) + "・" : ""}${partnerLine}</div>
               <div class="match-sub">${swapNote}</div>`,
             sortDate: dates.length ? Math.min(...dates) : Number.MAX_SAFE_INTEGER,
@@ -2104,7 +2256,8 @@
             datePost: post,
             mainHtml: `
               <div class="match-title">${esc(post?.offer_group || "ライブ招待")}</div>
-              <div class="match-sub">交換：相手の募集情報は合意画面で確認できます・${partnerLine}</div>`,
+              <div class="match-sub">交換：相手の募集情報は合意画面で確認できます・${partnerLine}</div>
+              ${calendarButtonsHtml(post, m.host_id === currentUser.id ? "host" : "guest", partnerId)}`,
             sortDate: dateOf(post) ?? Number.MAX_SAFE_INTEGER,
             showBadges: true,
             withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
@@ -2113,7 +2266,7 @@
         }
         return [makeRow({
           datePost: post,
-          mainHtml: liveMain(post),
+          mainHtml: liveMain(post, m.host_id === currentUser.id ? "host" : "guest"),
           sortDate: dateOf(post) ?? Number.MAX_SAFE_INTEGER,
           showBadges: true,
           withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
@@ -2184,7 +2337,7 @@
               ${isNew ? `<span class="agree-card-kind">新しい申請</span>` : ""}
               <span class="agree-card-kind${isNew ? " plain" : ""}">${isExchange ? "交換申請" : "招待を受ける"}</span>
             </div>
-            <div class="agree-card-partner">${esc(publicName(partner, "相手"))}${handleTextOf(partner)} <span class="sub">実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</span></div>
+            <div class="agree-card-partner">${partnerLabelHtml(partner)} <span class="sub">実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</span></div>
             ${isExchange ? (exchangePost ? `
             <div class="agree-card-live"><span class="match-swap-mark">⇄</span><span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
             <div class="agree-card-venue">${esc(exchangePost?.venue || "会場未定")}に招待されます</div>`
@@ -2219,6 +2372,7 @@
           const endedEntries = entries.filter(e => e.group === "ended");
           body = `
           <div class="host-live-body">
+            ${calendarButtonsHtml(post, "host")}
             ${counts.total === 0 ? `<div class="host-live-empty">まだ申請はありません。</div>` : ""}
             ${cards.length ? `
             <div class="agree-cards">
@@ -2399,15 +2553,18 @@
       const exchangePostId = match.exchange_post_id || match.agreement?.exchange_post_id;
       const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
       const isHost = currentUser && match.host_id === currentUser.id;
+      const partnerId = isHost ? match.guest_id : match.host_id;
       el.innerHTML = `
         <div class="agree-slot">
           <div class="agree-slot-label">招待枠（${isHost ? "あなたが招待する側" : "あなたが招待される側"}）</div>
           <div class="target-summary">${postDetailHtml(post)}</div>
+          ${calendarButtonsHtml(post, isHost ? "host" : "guest", partnerId, true)}
         </div>
         ${exchangePost ? `
         <div class="agree-slot">
           <div class="agree-slot-label">交換招待枠（${isHost ? "あなたが招待される側" : "あなたが招待する側"}）</div>
           <div class="target-summary">${postDetailHtml(exchangePost)}</div>
+          ${calendarButtonsHtml(exchangePost, isHost ? "guest" : "host", partnerId, true)}
         </div>` : ""}
       `;
     }
@@ -2461,7 +2618,7 @@
       const partner = userMap.get(partnerId);
 
       document.getElementById("chat-title").textContent =
-        `合意画面＆メッセージ：${publicName(partner, "相手")}（実績 ${partner?.completed_count ?? 0}${ratingSummaryText(partnerId) ? `・${ratingSummaryText(partnerId)}` : ""}）`;
+        `合意画面＆メッセージ：${partnerNameText(partner)}（実績 ${partner?.completed_count ?? 0}${ratingSummaryText(partnerId) ? `・${ratingSummaryText(partnerId)}` : ""}）`;
       setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
 
       setReviewRating("good");
@@ -2603,7 +2760,7 @@
       const liveLine = (p, suffix) => p
         ? `<div><span class="live-date">${esc(postDateText(p))}</span> ${esc(p.offer_group || "ライブ招待")}${suffix}</div>` : "";
       document.getElementById("established-body").innerHTML =
-        `<div>${esc(publicName(partner, "相手"))}${handleTextOf(partner)}さんとの${isExchange ? "交換" : "招待"}が成立しました。</div>`
+        `<div>${partnerLabelHtml(partner)}さんとの${isExchange ? "交換" : "招待"}が成立しました。</div>`
         + liveLine(post, "に招待します")
         + (isExchange ? liveLine(exchangePost, "に招待されます") : "")
         + `<div>集合場所などの連絡はメッセージでどうぞ。</div>`;
@@ -2998,9 +3155,8 @@
         if (!slot) continue;
         const targets = ms.map(m => {
           const partner = userMap.get(m.guest_id);
-          const handleText = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
           const checked = bulkCheckedState.has(m.id) ? bulkCheckedState.get(m.id) : true;
-          return `<label><input type="checkbox" data-bulk-target="${postId}" value="${m.id}" ${checked ? "checked" : ""} />${esc(publicName(partner, "相手"))}${handleText}</label>`;
+          return `<label><input type="checkbox" data-bulk-target="${postId}" value="${m.id}" ${checked ? "checked" : ""} />${partnerLabelHtml(partner)}</label>`;
         }).join("");
         const selectedCount = ms.filter(m => !bulkCheckedState.has(m.id) || bulkCheckedState.get(m.id)).length;
         slot.innerHTML = `
@@ -3337,6 +3493,9 @@
       const displayName = document.getElementById("acc-display-name").value.trim();
       const xHandle = document.getElementById("acc-x-handle").value.replace(/^@/, "").trim();
 
+      if (displayName && publicName({ display_name: displayName }, "") !== displayName) {
+        return (accStatus.textContent = "その表示名はメールアドレスのように見えるため表示できません。@や+を含まない名前にしてください。");
+      }
       accStatus.textContent = "保存中...";
       const { error } = await supabase
         .from("users")
