@@ -1785,7 +1785,14 @@
         const d = post?.event_date ? new Date(post.event_date + "T00:00:00") : null;
         return d && d.getFullYear() !== today.getFullYear() ? String(d.getFullYear()) : "";
       };
-      const rows = matchGroups(allMatches).map(({ primary: m, pair }) => {
+      // マッチ一覧は「ライブ一覧」として並べる。
+      // - 合意前（交換申請・招待を受ける）: まだ成立していないので申請1件として表示。
+      //   交換申請は両ライブが分かる形（⇄の2行）で1件。
+      // - 交換成立後: 両ライブがそれぞれ1行ずつ、日程順の位置に出る。
+      //   どちらの行をタップしても合意画面は交換ペアで1つ（同じ画面）が開く。
+      // - キャンセル済み・終了: 成立していた交換は両ライブ2行、成立前のキャンセルは申請1件。
+      // 未読バッジは同じ会話で二重に出ないよう、ペアのうち日程が早い行にだけ付ける。
+      const rows = matchGroups(allMatches).flatMap(({ primary: m, pair }) => {
         const partnerId = m.host_id === currentUser.id ? m.guest_id : m.host_id;
         const partner = userMap.get(partnerId);
         const post = postMap.get(m.post_id);
@@ -1817,6 +1824,8 @@
         const cancelRequested = st !== "cancelled" && st !== "completed"
           && (c1.mine || c2.mine) && !(c1.theirs || c2.theirs);
         const needsAction = needsAgree || cancelWaiting;
+        const ended = st === "cancelled" || st === "completed";
+        const group = ended ? "ended" : (st === "agreed" ? "agreed" : "waiting");
 
         let statusHtml;
         if (cancelWaiting) statusHtml = `<span class="match-status action">キャンセル申請あり</span>`;
@@ -1826,80 +1835,113 @@
         else if (st === "agreed") statusHtml = `<span class="match-status agreed">合意済み</span>`;
         else statusHtml = `<span class="match-status done">${esc(statusLabel[st] || st)}</span>`;
 
-        const roleTag = (match) => match.host_id === currentUser.id
+        const roleTagOf = (isHost) => isHost
           ? `<span class="role-tag host">招待する</span>`
           : `<span class="role-tag">招待される</span>`;
         const partnerLine = `相手 ${esc(publicName(partner, "相手"))}${handleTextOf(partner)}・実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}`;
-        const ended = st === "cancelled" || st === "completed";
 
-        let mainHtml;
-        if (isExchange && exchangePost) {
-          const pairRole = pair ? roleTag(pair)
-            : (m.host_id === currentUser.id
-              ? `<span class="role-tag">招待される</span>`
-              : `<span class="role-tag host">招待する</span>`);
-          const venues = [post?.venue, exchangePost?.venue].filter(Boolean);
-          mainHtml = `
-              <div class="match-live-line">${roleTag(m)}<span class="live-date">${esc(postDateText(post))}</span> ${esc(post?.offer_group || "ライブ招待")}</div>
-              <div class="match-live-line"><span class="match-swap-mark">⇄</span>${pairRole}<span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
-              <div class="match-sub">${venues.length ? esc([...new Set(venues)].join(" / ")) + "・" : ""}${partnerLine}</div>`;
-        } else if (isExchange) {
-          mainHtml = `
-              <div class="match-title">${esc(post?.offer_group || "ライブ招待")}</div>
-              <div class="match-sub">交換：相手の募集情報は合意画面で確認できます・${partnerLine}</div>`;
-        } else {
-          mainHtml = `
-              <div class="match-title">${roleTag(m)}${esc(post?.offer_group || "ライブ招待")}</div>
-              <div class="match-sub">${esc(post?.venue || "会場未定")}・${partnerLine}</div>`;
-        }
-
-        const dates = [dateOf(post), isExchange ? dateOf(exchangePost) : null].filter(v => v !== null);
-        const sortDate = dates.length ? Math.min(...dates) : Number.MAX_SAFE_INTEGER;
-        const html = `
+        // ライブ1件分の行。datePostが左の日程欄、mainHtmlが本文。
+        const makeRow = ({ datePost, mainHtml, sortDate, showBadges, withdrawId }) => ({
+          html: `
           <div class="match-row${needsAction ? " needs-action" : ""}${isOpen ? " is-open" : ""}${ended ? " ended" : ""}"
                data-open-match="${m.id}" role="button" tabindex="0"
-               aria-label="${esc(post?.offer_group || "ライブ招待")}の合意画面を開く">
+               aria-label="${esc(datePost?.offer_group || post?.offer_group || "ライブ招待")}の合意画面を開く">
             <div class="match-date">
-              ${yearText(post) ? `<span class="yr">${esc(yearText(post))}</span>` : ""}
-              <span class="md">${esc(postDateText(post))}</span>
-              ${dowText(post) ? `<span class="dow">${esc(dowText(post))}</span>` : ""}
+              ${yearText(datePost) ? `<span class="yr">${esc(yearText(datePost))}</span>` : ""}
+              <span class="md">${esc(postDateText(datePost))}</span>
+              ${dowText(datePost) ? `<span class="dow">${esc(dowText(datePost))}</span>` : ""}
             </div>
             <div class="match-main">
               ${mainHtml}
-              ${(!pair && canWithdrawApplication(m)) ? `<button class="match-withdraw" type="button" data-withdraw-match="${m.id}">申請を取り消す</button>` : ""}
+              ${withdrawId ? `<button class="match-withdraw" type="button" data-withdraw-match="${withdrawId}">申請を取り消す</button>` : ""}
             </div>
             <div class="match-side">
               ${statusHtml}
-              ${isNew ? `<span class="item-badge">新しい申込</span>` : ""}
-              ${unread ? `<span class="item-badge">未読 ${unread > 99 ? "99+" : unread}</span>` : ""}
+              ${showBadges && isNew ? `<span class="item-badge">新しい申込</span>` : ""}
+              ${showBadges && unread ? `<span class="item-badge">未読 ${unread > 99 ? "99+" : unread}</span>` : ""}
               <span class="match-chevron" aria-hidden="true">›</span>
             </div>
-          </div>`;
-        const group = ended ? "ended" : (st === "agreed" ? "agreed" : "waiting");
-        return { html, group, sortDate, needsAction, unread, isNew };
+          </div>`,
+          group, sortDate, needsAction, unread, isNew, groupKey: m.id,
+        });
+        const liveMain = (livePost, isHost) => `
+              <div class="match-title">${roleTagOf(isHost)}${esc(livePost?.offer_group || "ライブ招待")}</div>
+              <div class="match-sub">${esc(livePost?.venue || "会場未定")}・${partnerLine}</div>`;
+
+        // 成立した交換（合意済み／終了でペアあり）は両ライブを1行ずつ出す
+        if (pair && exchangePost && group !== "waiting") {
+          const lives = [
+            { livePost: post, isHost: m.host_id === currentUser.id },
+            { livePost: exchangePost, isHost: pair.host_id === currentUser.id },
+          ];
+          const earliest = Math.min(...lives.map(l => dateOf(l.livePost) ?? Number.MAX_SAFE_INTEGER));
+          return lives.map(({ livePost, isHost }) => makeRow({
+            datePost: livePost,
+            mainHtml: liveMain(livePost, isHost),
+            sortDate: dateOf(livePost) ?? Number.MAX_SAFE_INTEGER,
+            showBadges: (dateOf(livePost) ?? Number.MAX_SAFE_INTEGER) === earliest,
+            withdrawId: null,
+          }));
+        }
+
+        // 合意前の交換申請（と成立前にキャンセルされた交換）は申請1件として両ライブを表示
+        if (isExchange && exchangePost) {
+          const pairIsHost = pair ? pair.host_id === currentUser.id : m.host_id !== currentUser.id;
+          const venues = [post?.venue, exchangePost?.venue].filter(Boolean);
+          const dates = [dateOf(post), dateOf(exchangePost)].filter(v => v !== null);
+          return [makeRow({
+            datePost: post,
+            mainHtml: `
+              <div class="match-live-line">${roleTagOf(m.host_id === currentUser.id)}<span class="live-date">${esc(postDateText(post))}</span> ${esc(post?.offer_group || "ライブ招待")}</div>
+              <div class="match-live-line"><span class="match-swap-mark">⇄</span>${roleTagOf(pairIsHost)}<span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
+              <div class="match-sub">${venues.length ? esc([...new Set(venues)].join(" / ")) + "・" : ""}${partnerLine}</div>`,
+            sortDate: dates.length ? Math.min(...dates) : Number.MAX_SAFE_INTEGER,
+            showBadges: true,
+            withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
+          })];
+        }
+        if (isExchange) {
+          return [makeRow({
+            datePost: post,
+            mainHtml: `
+              <div class="match-title">${roleTagOf(m.host_id === currentUser.id)}${esc(post?.offer_group || "ライブ招待")}</div>
+              <div class="match-sub">交換：相手の募集情報は合意画面で確認できます・${partnerLine}</div>`,
+            sortDate: dateOf(post) ?? Number.MAX_SAFE_INTEGER,
+            showBadges: true,
+            withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
+          })];
+        }
+        return [makeRow({
+          datePost: post,
+          mainHtml: liveMain(post, m.host_id === currentUser.id),
+          sortDate: dateOf(post) ?? Number.MAX_SAFE_INTEGER,
+          showBadges: true,
+          withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
+        })];
       });
 
-      // 開催日が近い順。合意済みは要対応・未読を先に、次に今後の日程が近い順、
-      // 過ぎた日程は直近のものから（評価の確認用）。
+      // 合意待ちは要対応を先に、次に開催日が近い順。
+      // 合意済みはライブ一覧として開催日が近い順（今後の日程→過ぎた日程は直近から）。
+      // 終了は新しい日程から。
       const byNearest = (a, b) => a.sortDate - b.sortDate;
       const waitingRows = rows.filter(r => r.group === "waiting")
         .sort((a, b) => (b.needsAction - a.needsAction) || byNearest(a, b));
       const agreedRows = rows.filter(r => r.group === "agreed").sort((a, b) => {
-        const act = (b.needsAction - a.needsAction) || (b.unread - a.unread) || (b.isNew - a.isNew);
-        if (act) return act;
         const aPast = a.sortDate < today.getTime(), bPast = b.sortDate < today.getTime();
         if (aPast !== bPast) return aPast ? 1 : -1;
         return aPast ? b.sortDate - a.sortDate : a.sortDate - b.sortDate;
       });
       const endedRows = rows.filter(r => r.group === "ended")
         .sort((a, b) => b.sortDate - a.sortDate);
+      // 要対応の件数はライブ行数ではなく約束（ペア）単位で数える
+      const needCountOf = (list) => new Set(list.filter(r => r.needsAction).map(r => r.groupKey)).size;
 
       const groupHead = (label, list, needCount) => list.length ? `
         <div class="match-group-head">${label}<span class="count">${list.length}件</span>${needCount ? `<span class="need">要対応 ${needCount}件</span>` : ""}</div>
         ${list.map(r => r.html).join("")}` : "";
       matchesList.innerHTML =
-        groupHead("合意待ち", waitingRows, waitingRows.filter(r => r.needsAction).length)
-        + groupHead("合意済み", agreedRows, agreedRows.filter(r => r.needsAction).length)
+        groupHead("合意待ち", waitingRows, needCountOf(waitingRows))
+        + groupHead("合意済み", agreedRows, needCountOf(agreedRows))
         + (endedRows.length ? `
         <details class="match-ended">
           <summary>キャンセル済み・終了<span class="count">${endedRows.length}件</span><span class="toggle">表示する</span></summary>
