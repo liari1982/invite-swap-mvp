@@ -14,6 +14,7 @@
       --line: #e2e5ea;
       --brand: #d92b3a;
       --brand-soft: #fdf2f3;
+      --ok: #1971c2;
       --radius: 8px;
     }
     * { box-sizing: border-box; }
@@ -71,16 +72,16 @@
     .nav-inner {
       max-width: 860px;
       margin: 0 auto;
-      padding: 0 12px;
+      padding: 0 16px;
       display: flex;
-      gap: 2px;
+      gap: 4px;
       overflow-x: auto;
     }
     .nav-btn {
       background: none;
       border: none;
       border-bottom: 3px solid transparent;
-      padding: 11px 12px;
+      padding: 11px 14px;
       font-size: 14px;
       font-weight: 700;
       color: var(--muted);
@@ -128,27 +129,6 @@
       font-weight: 800;
       margin: 0;
     }
-    .subtabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .subtab-btn {
-      padding: 9px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--line);
-      background: #f8f9fa;
-      color: var(--muted);
-      font-size: 13.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .subtab-btn.active {
-      background: var(--brand-soft);
-      border-color: var(--brand);
-      color: var(--brand);
-    }
     label {
       display: block;
       font-size: 12px;
@@ -184,27 +164,10 @@
       background: #f1f3f5;
       color: var(--ink);
     }
-    button.danger {
-      background: #fff5f5;
-      border-color: #ffa8a8;
-      color: #c92a2a;
-    }
-    .filter-row {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .filter-btn {
-      width: auto;
-      padding: 5px 10px;
-      font-size: 12.5px;
-      background: #f1f3f5;
-      color: var(--ink);
-    }
-    .filter-btn.active {
-      background: var(--brand-soft);
-      border-color: #f3c2c7;
-      color: var(--brand);
+    button.ok {
+      background: #ebf5ff;
+      border-color: #99c2ff;
+      color: var(--ok);
     }
     .item {
       border: 1px solid var(--line);
@@ -231,16 +194,56 @@
     .meta {
       font-size: 13px;
       color: var(--muted);
+      margin-bottom: 8px;
     }
-    .kv {
+    .chat-grid {
       display: grid;
-      grid-template-columns: 110px 1fr;
-      gap: 6px 10px;
-      font-size: 13px;
-      margin-bottom: 12px;
+      grid-template-columns: 1fr;
+      gap: 14px;
     }
-    .kv-label { color: var(--muted); font-weight: 700; }
-    .kv-val { word-break: break-all; }
+    @media (min-width: 740px) {
+      .chat-grid { grid-template-columns: 1fr 1.1fr; align-items: start; }
+    }
+    .agree-box {
+      background: #fafafa;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 8px 0;
+      font-size: 13px;
+    }
+    .check-row input { width: auto; margin: 0; }
+    .chat-log {
+      height: 280px;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px;
+      background: #fafafa;
+      margin-bottom: 8px;
+    }
+    .msg {
+      padding: 7px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-size: 13.5px;
+    }
+    .msg.mine {
+      background: var(--brand-soft);
+      border-color: #f3c2c7;
+    }
+    .msg-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
     .muted { color: var(--muted); font-size: 13px; }
     .hidden { display: none !important; }
   </style>
@@ -260,29 +263,28 @@
     <div class="nav-inner">
       <button class="nav-btn active" data-tab="board" type="button">募集一覧</button>
       <button class="nav-btn" data-tab="post" type="button">募集を出す</button>
-      <button class="nav-btn hidden" data-tab="account" id="nav-account" type="button">アカウント</button>
+      <button class="nav-btn" data-tab="matches" type="button">マッチ・チャット</button>
     </div>
   </nav>
 
   <main>
     <div class="notice">
-      チケット転売・決済仲介は行いません。募集の投稿と一覧閲覧のみを行っています。
+      チケット転売・決済仲介は行いません。精算方法・集合場所・新規レギュレーションはマッチ後の合意カードで双方確認してください。
     </div>
 
     <section class="panel" id="auth-box">
       <div class="panel-head">
-        <h2 class="panel-title">ログイン</h2>
+        <h2 class="panel-title">ログイン / 新規登録</h2>
         <span class="muted" id="auth-status">閲覧はログイン不要</span>
       </div>
       <div class="row">
-        <input id="email" type="email" autocomplete="email" placeholder="メールアドレス" />
-        <input id="password" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" />
+        <input id="email" type="email" placeholder="メールアドレス" />
+        <input id="password" type="password" placeholder="パスワード（6文字以上）" />
       </div>
       <div class="row" style="margin-top:8px;">
+        <button class="secondary" id="btn-signup" type="button">新規登録</button>
         <button class="primary" id="btn-login" type="button">ログイン</button>
-      </div>
-      <div style="margin-top:10px; text-align:center; font-size:13px;">
-        <a href="./signup.html" style="color:var(--brand); font-weight:700; text-decoration:none;">新規登録はこちら</a>
+        <button class="secondary hidden" id="btn-logout" type="button">ログアウト</button>
       </div>
     </section>
 
@@ -290,107 +292,89 @@
       <div class="panel">
         <div class="panel-head">
           <h2 class="panel-title">ワンマン招待交換一覧</h2>
-          <div class="filter-row">
-            <button class="filter-btn active" data-filter="all" type="button">すべて</button>
-            <button class="filter-btn" data-filter="offer" type="button">招待する</button>
-            <button class="filter-btn" data-filter="join" type="button">招待に参加する</button>
-            <button class="secondary" id="btn-reload-posts" type="button" style="width:auto; padding:5px 10px; font-size:12.5px;">更新</button>
-          </div>
+          <button class="secondary" id="btn-reload-posts" type="button" style="width:auto; padding:6px 12px;">更新</button>
         </div>
         <div id="posts-list" class="muted">読み込み中...</div>
       </div>
     </section>
 
     <section id="tab-post" class="hidden">
-      <div class="panel">
+      <div class="panel" id="post-box">
         <div class="panel-head">
           <h2 class="panel-title">募集を出す</h2>
         </div>
-
-        <div class="subtabs">
-          <button class="subtab-btn active" data-subtab="offer" type="button">招待する</button>
-          <button class="subtab-btn" data-subtab="join" type="button">招待に参加する</button>
+        <label>出す側（Aグループ・招待枠）</label>
+        <input id="offer_group" placeholder="例：〇〇グループ ワンマン招待枠" />
+        <div class="row">
+          <div>
+            <label>開催日</label>
+            <input id="event_date" type="date" />
+          </div>
+          <div>
+            <label>会場</label>
+            <input id="venue" placeholder="例：Spotify O-WEST" />
+          </div>
         </div>
-
-        <!-- 招待する（求める側なし） -->
-        <div id="subtab-offer">
-          <label>出す側（自分が招待できるグループ・枠）</label>
-          <input id="offer_group" placeholder="例：〇〇グループ ワンマン招待枠" />
-          <div class="row">
-            <div>
-              <label>開催日</label>
-              <input id="offer_date" type="date" />
-            </div>
-            <div>
-              <label>会場</label>
-              <input id="offer_venue" placeholder="例：Spotify O-WEST" />
-            </div>
-          </div>
-          <label>招待特典</label>
-          <input id="offer_benefit" placeholder="例：写メ券 / 囲み" />
-          <label>チケット代</label>
-          <select id="offer_policy">
-            <option value="negotiable">要相談</option>
-            <option value="self_pay">自己負担</option>
-            <option value="host_pay">招待側負担</option>
-          </select>
-          <div style="margin-top:12px;">
-            <button class="primary" id="btn-post-offer" type="button">招待募集を投稿する</button>
-          </div>
-          <div class="muted" id="offer-status" style="margin-top:8px;"></div>
-        </div>
-
-        <!-- 招待に参加する -->
-        <div id="subtab-join" class="hidden">
-          <label>参加したいグループ・ワンマン</label>
-          <input id="join_want_group" placeholder="例：△△グループ ワンマン招待に参加したい" />
-          <div class="row">
-            <div>
-              <label>開催日</label>
-              <input id="join_date" type="date" />
-            </div>
-            <div>
-              <label>会場</label>
-              <input id="join_venue" placeholder="例：Spotify O-WEST" />
-            </div>
-          </div>
-          <label>希望・メモ</label>
-          <input id="join_benefit" placeholder="例：新規入場可 / 集合時間相談可" />
-          <label>チケット代</label>
-          <select id="join_policy">
-            <option value="negotiable">要相談</option>
-            <option value="self_pay">自己負担</option>
-            <option value="host_pay">招待側負担</option>
-          </select>
-          <div style="margin-top:12px;">
-            <button class="primary" id="btn-post-join" type="button">参加希望を投稿する</button>
-          </div>
-          <div class="muted" id="join-status" style="margin-top:8px;"></div>
+        <label>招待特典</label>
+        <input id="benefit_summary" placeholder="例：写メ券 / 囲み" />
+        <label>チケット代</label>
+        <select id="ticket_policy">
+          <option value="negotiable">要相談</option>
+          <option value="self_pay">自己負担</option>
+          <option value="host_pay">招待側負担</option>
+        </select>
+        <div style="margin-top:12px;">
+          <button class="primary" id="btn-post" type="button">投稿する</button>
         </div>
       </div>
     </section>
 
-    <section id="tab-account" class="hidden">
-      <div class="panel">
+    <section id="tab-matches" class="hidden">
+      <div class="panel" id="matches-box">
         <div class="panel-head">
-          <h2 class="panel-title">アカウント</h2>
-          <span class="badge brand" id="acc-count-badge">交換実績 0</span>
+          <h2 class="panel-title">自分のマッチ一覧</h2>
+          <button class="secondary" id="btn-reload-matches" type="button" style="width:auto; padding:6px 12px;">更新</button>
         </div>
-        <div class="kv">
-          <div class="kv-label">メール</div>
-          <div class="kv-val" id="acc-email">-</div>
-          <div class="kv-label">ユーザーID</div>
-          <div class="kv-val" id="acc-uid">-</div>
+        <div id="matches-list" class="muted">ログインすると表示されます</div>
+      </div>
+
+      <div class="panel hidden" id="chat-box">
+        <div class="panel-head">
+          <h2 class="panel-title" id="chat-title">チャット</h2>
+          <span class="badge" id="chat-status-badge">negotiating</span>
         </div>
-        <label for="acc-display-name">表示名</label>
-        <input id="acc-display-name" type="text" placeholder="例：りあり" />
-        <label for="acc-x-handle">XのID（@なし）</label>
-        <input id="acc-x-handle" type="text" placeholder="例：liari_live" />
-        <div class="row" style="margin-top:12px;">
-          <button class="primary" id="btn-save-profile" type="button">プロフィールを保存</button>
-          <button class="secondary" id="btn-logout" type="button">ログアウト</button>
+        <div class="chat-grid">
+          <div class="agree-box">
+            <strong style="font-size:14px;">条件合意カード</strong>
+            <label>精算方法</label>
+            <input id="agree-payment" placeholder="例：PayPay / 現地手渡し / 招待側負担" />
+            <label>集合場所・時間</label>
+            <input id="agree-meetup" placeholder="例：17:30 上手扉前" />
+            <label>キャンセル連絡ルール</label>
+            <input id="agree-cancel" placeholder="例：前日22時まで連絡" />
+            <label class="check-row">
+              <input id="agree-newbie" type="checkbox" />
+              新規レギュレーションを確認済み
+            </label>
+            <div class="row">
+              <button class="secondary" id="btn-save-agree" type="button">条件を保存</button>
+              <button class="primary" id="btn-toggle-agree" type="button">合意を切替</button>
+            </div>
+            <div class="muted" id="agree-status" style="margin-top:8px;"></div>
+            <div style="margin-top:8px;">
+              <button class="ok" id="btn-complete" type="button">交換完了にする</button>
+            </div>
+            <div class="muted" id="complete-status" style="margin-top:6px;"></div>
+          </div>
+
+          <div>
+            <div id="chat-log" class="chat-log"></div>
+            <div class="row">
+              <input id="chat-input" placeholder="メッセージを入力..." />
+              <button class="primary" id="btn-send" type="button" style="flex:0 0 88px;">送信</button>
+            </div>
+          </div>
         </div>
-        <div class="muted" id="acc-status" style="margin-top:8px;"></div>
       </div>
     </section>
   </main>
@@ -404,24 +388,24 @@
     );
 
     let currentUser = null;
-    let currentFilter = "all";
+    let activeMatch = null;
+    let msgChannel = null;
     const userMap = new Map();
 
-    const authBox = document.getElementById("auth-box");
-    const navAccount = document.getElementById("nav-account");
     const authBadge = document.getElementById("auth-badge");
     const myCountBadge = document.getElementById("my-count-badge");
     const authStatus = document.getElementById("auth-status");
     const btnLogout = document.getElementById("btn-logout");
     const postsList = document.getElementById("posts-list");
+    const matchesList = document.getElementById("matches-list");
+    const chatBox = document.getElementById("chat-box");
+    const chatLog = document.getElementById("chat-log");
 
     const policyLabel = {
       negotiable: "チケ代：要相談",
       self_pay: "チケ代：自己負担",
       host_pay: "チケ代：招待側負担"
     };
-
-    const JOIN_PREFIX = "[参加希望]";
 
     function esc(str) {
       return String(str ?? "")
@@ -430,50 +414,22 @@
         .replaceAll(">", "&gt;");
     }
 
-    function detectKind(post) {
-      return String(post.offer_group || "").startsWith(JOIN_PREFIX) ? "join" : "offer";
-    }
-
     function switchTab(tab) {
-      const target = ((tab === "post" || tab === "account") && !currentUser) ? "board" : tab;
-      document.getElementById("tab-board").classList.toggle("hidden", target !== "board");
-      document.getElementById("tab-post").classList.toggle("hidden", target !== "post");
-      document.getElementById("tab-account").classList.toggle("hidden", target !== "account");
+      document.getElementById("tab-board").classList.toggle("hidden", tab !== "board");
+      document.getElementById("tab-post").classList.toggle("hidden", tab !== "post");
+      document.getElementById("tab-matches").classList.toggle("hidden", tab !== "matches");
       document.querySelectorAll(".nav-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.tab === target);
-      });
-    }
-
-    function switchSubTab(subtab) {
-      document.getElementById("subtab-offer").classList.toggle("hidden", subtab !== "offer");
-      document.getElementById("subtab-join").classList.toggle("hidden", subtab !== "join");
-      document.querySelectorAll(".subtab-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.subtab === subtab);
+        btn.classList.toggle("active", btn.dataset.tab === tab);
       });
     }
 
     document.querySelectorAll(".nav-btn").forEach(btn => {
       btn.onclick = () => {
-        const tab = btn.dataset.tab;
-        if ((tab === "post" || tab === "account") && !currentUser) {
+        if ((btn.dataset.tab === "post" || btn.dataset.tab === "matches") && !currentUser) {
           alert("先にログインしてください");
           return;
         }
-        switchTab(tab);
-      };
-    });
-
-    document.querySelectorAll(".subtab-btn").forEach(btn => {
-      btn.onclick = () => switchSubTab(btn.dataset.subtab);
-    });
-
-    document.querySelectorAll(".filter-btn").forEach(btn => {
-      btn.onclick = () => {
-        currentFilter = btn.dataset.filter;
-        document.querySelectorAll(".filter-btn").forEach(b => {
-          b.classList.toggle("active", b.dataset.filter === currentFilter);
-        });
-        loadPosts();
+        switchTab(btn.dataset.tab);
       };
     });
 
@@ -487,50 +443,27 @@
       (data || []).forEach(u => userMap.set(u.id, u));
     }
 
-    function renderAccountUI(user, me) {
-      document.getElementById("acc-email").textContent = user?.email || "-";
-      document.getElementById("acc-uid").textContent = user?.id || "-";
-      document.getElementById("acc-count-badge").textContent = `交換実績 ${me?.completed_count ?? 0}`;
-      document.getElementById("acc-display-name").value = me?.display_name || "";
-      document.getElementById("acc-x-handle").value = me?.x_handle || "";
-    }
-
     async function refreshSession() {
       const { data: { user } } = await supabase.auth.getUser();
       currentUser = user;
       if (user) {
-        authBox.classList.add("hidden");
-        navAccount.classList.remove("hidden");
-
         await fetchUsersMap([user.id]);
         const me = userMap.get(user.id);
         authBadge.textContent = user.email;
         myCountBadge.textContent = `実績 ${me?.completed_count ?? 0}`;
-        renderAccountUI(user, me);
+        authStatus.textContent = "ログイン中";
+        btnLogout.classList.remove("hidden");
+        await loadMatches();
       } else {
-        authBox.classList.remove("hidden");
-        navAccount.classList.add("hidden");
-
         authBadge.textContent = "未ログイン";
         myCountBadge.textContent = "実績 0";
         authStatus.textContent = "閲覧はログイン不要";
-        renderAccountUI(null, null);
+        btnLogout.classList.add("hidden");
+        chatBox.classList.add("hidden");
+        matchesList.textContent = "ログインすると表示されます";
+        unsubscribeChat();
         switchTab("board");
       }
-    }
-
-    async function deletePost(postId) {
-      if (!currentUser) return alert("ログインしてください");
-      if (!confirm("この募集を削除しますか？")) return;
-
-      const { error } = await supabase
-        .from("posts")
-        .delete()
-        .eq("id", postId)
-        .eq("author_id", currentUser.id);
-
-      if (error) return alert("削除エラー: " + error.message);
-      await loadPosts();
     }
 
     async function loadPosts() {
@@ -543,54 +476,282 @@
         postsList.textContent = "読み込みエラー: " + error.message;
         return;
       }
-
-      const filtered = (posts || []).filter(p => {
-        if (currentFilter === "all") return true;
-        return detectKind(p) === currentFilter;
-      });
-
-      if (filtered.length === 0) {
-        postsList.textContent = "該当する募集はありません。";
+      if (!posts || posts.length === 0) {
+        postsList.textContent = "まだ募集はありません。";
         return;
       }
 
-      await fetchUsersMap(filtered.map(p => p.author_id));
+      await fetchUsersMap(posts.map(p => p.author_id));
 
-      postsList.innerHTML = filtered.map(p => {
-        const kind = detectKind(p);
+      postsList.innerHTML = posts.map(p => {
         const author = userMap.get(p.author_id);
         const count = author?.completed_count ?? 0;
         const handleText = author?.x_handle ? ` @${esc(author.x_handle)}` : "";
         const isOwner = currentUser && currentUser.id === p.author_id;
-        const kindBadge = kind === "join"
-          ? `<span class="badge">招待に参加する</span>`
-          : `<span class="badge brand">招待する</span>`;
-        const ownerBadge = isOwner ? `<span class="badge">自分の募集</span>` : "";
-        const deleteBtnHtml = isOwner
-          ? `<div style="margin-top:8px;"><button class="danger" type="button" data-delete-post="${p.id}" style="width:auto; padding:5px 12px; font-size:12.5px;">削除</button></div>`
-          : "";
+        const btnHtml = !currentUser
+          ? `<span class="muted">応募するにはログイン</span>`
+          : isOwner
+            ? `<span class="badge">自分の募集</span>`
+            : `<button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:7px 14px;">応募する</button>`;
 
-        const titleText = kind === "join"
-          ? esc(p.want_group)
+        const titleText = p.want_group
+          ? `${esc(p.offer_group)} ⇄ ${esc(p.want_group)}`
           : esc(p.offer_group);
 
         return `
           <div class="item">
             <div class="item-top">
               <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
-              <span>${kindBadge} ${ownerBadge} <span class="badge brand">実績 ${count}</span></span>
+              <span class="badge brand">交換実績 ${count}</span>
             </div>
             <div class="swap-text">${titleText}</div>
-            <div class="meta">${esc(p.event_date)} / ${esc(p.venue)} / 特典・メモ: ${esc(p.benefit_summary)} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
-            ${deleteBtnHtml}
+            <div class="meta">${esc(p.event_date)} / ${esc(p.venue)} / 特典: ${esc(p.benefit_summary)} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
+            <div>${btnHtml}</div>
           </div>
         `;
       }).join("");
 
-      postsList.querySelectorAll("[data-delete-post]").forEach(btn => {
-        btn.onclick = () => deletePost(btn.dataset.deletePost);
+      postsList.querySelectorAll("[data-apply-post]").forEach(btn => {
+        btn.onclick = () => applyToPost(btn.dataset.applyPost, btn.dataset.hostId);
       });
     }
+
+    async function applyToPost(postId, hostId) {
+      if (!currentUser) return alert("ログインしてください");
+      if (currentUser.id === hostId) return alert("自分の募集には応募できません");
+
+      const { data: existing } = await supabase
+        .from("matches")
+        .select("*")
+        .eq("post_id", postId)
+        .eq("guest_id", currentUser.id)
+        .maybeSingle();
+
+      if (existing) {
+        switchTab("matches");
+        await openMatch(existing.id);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("matches")
+        .insert({
+          post_id: postId,
+          host_id: hostId,
+          guest_id: currentUser.id,
+          status: "negotiating"
+        })
+        .select()
+        .single();
+
+      if (error) return alert("応募エラー: " + error.message);
+      await loadMatches();
+      switchTab("matches");
+      await openMatch(data.id);
+    }
+
+    async function loadMatches() {
+      if (!currentUser) return;
+      const { data: matches, error } = await supabase
+        .from("matches")
+        .select("*")
+        .or(`host_id.eq.${currentUser.id},guest_id.eq.${currentUser.id}`)
+        .order("updated_at", { ascending: false });
+
+      if (error) {
+        matchesList.textContent = "マッチ取得エラー: " + error.message;
+        return;
+      }
+      if (!matches || matches.length === 0) {
+        matchesList.textContent = "まだマッチはありません。";
+        return;
+      }
+
+      const partnerIds = matches.map(m => m.host_id === currentUser.id ? m.guest_id : m.host_id);
+      await fetchUsersMap([currentUser.id, ...partnerIds]);
+
+      matchesList.innerHTML = matches.map(m => {
+        const isHost = m.host_id === currentUser.id;
+        const role = isHost ? "募集主" : "応募者";
+        const partner = userMap.get(isHost ? m.guest_id : m.host_id);
+        const handleText = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
+
+        return `
+          <div class="item">
+            <div class="item-top">
+              <strong>${esc(partner?.display_name || "相手")}${handleText}</strong>
+              <span class="badge">${esc(m.status)}</span>
+            </div>
+            <div class="meta">${role} / 相手の実績 ${partner?.completed_count ?? 0}</div>
+            <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">チャットを開く</button>
+          </div>
+        `;
+      }).join("");
+
+      matchesList.querySelectorAll("[data-open-match]").forEach(btn => {
+        btn.onclick = () => openMatch(btn.dataset.openMatch);
+      });
+    }
+
+    function unsubscribeChat() {
+      if (msgChannel) {
+        supabase.removeChannel(msgChannel);
+        msgChannel = null;
+      }
+    }
+
+    async function openMatch(matchId) {
+      const { data: match, error } = await supabase
+        .from("matches")
+        .select("*")
+        .eq("id", matchId)
+        .single();
+
+      if (error || !match) return alert("チャットを開けませんでした");
+      activeMatch = match;
+      chatBox.classList.remove("hidden");
+
+      const partnerId = match.host_id === currentUser.id ? match.guest_id : match.host_id;
+      await fetchUsersMap([partnerId]);
+      const partner = userMap.get(partnerId);
+
+      document.getElementById("chat-title").textContent =
+        `チャット：${partner?.display_name || "相手"}（実績 ${partner?.completed_count ?? 0}）`;
+      document.getElementById("chat-status-badge").textContent = match.status;
+
+      renderAgreementUI(match);
+      await loadMessages(match.id);
+      subscribeMessages(match.id);
+      chatBox.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function renderAgreementUI(match) {
+      const ag = match.agreement || {};
+      document.getElementById("agree-payment").value = ag.payment_method || "";
+      document.getElementById("agree-meetup").value = ag.meetup_place_time || "";
+      document.getElementById("agree-cancel").value = ag.cancel_policy || "";
+      document.getElementById("agree-newbie").checked = Boolean(ag.newbie_rule_checked);
+
+      document.getElementById("agree-status").textContent =
+        `合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 応募者 ${ag.guest_agreed ? "OK" : "未"}`;
+      document.getElementById("complete-status").textContent =
+        `完了申告：募集主 ${match.host_completed ? "済" : "未"} / 応募者 ${match.guest_completed ? "済" : "未"}`;
+    }
+
+    async function saveAgreement(toggleMyAgreement = false) {
+      if (!activeMatch || !currentUser) return;
+      const isHost = activeMatch.host_id === currentUser.id;
+      const prev = activeMatch.agreement || {};
+
+      const nextAgreement = {
+        payment_method: document.getElementById("agree-payment").value || null,
+        meetup_place_time: document.getElementById("agree-meetup").value || null,
+        cancel_policy: document.getElementById("agree-cancel").value || null,
+        newbie_rule_checked: document.getElementById("agree-newbie").checked,
+        host_agreed: isHost && toggleMyAgreement ? !prev.host_agreed : Boolean(prev.host_agreed),
+        guest_agreed: !isHost && toggleMyAgreement ? !prev.guest_agreed : Boolean(prev.guest_agreed),
+      };
+
+      const nextStatus =
+        activeMatch.status === "completed"
+          ? "completed"
+          : (nextAgreement.host_agreed && nextAgreement.guest_agreed ? "agreed" : "negotiating");
+
+      const { data, error } = await supabase
+        .from("matches")
+        .update({ agreement: nextAgreement, status: nextStatus, updated_at: new Date().toISOString() })
+        .eq("id", activeMatch.id)
+        .select()
+        .single();
+
+      if (error) return alert("合意カード更新エラー: " + error.message);
+      activeMatch = data;
+      document.getElementById("chat-status-badge").textContent = data.status;
+      renderAgreementUI(data);
+      await loadMatches();
+    }
+
+    async function markCompleted() {
+      if (!activeMatch || !currentUser) return;
+      const isHost = activeMatch.host_id === currentUser.id;
+      const hostCompleted = isHost ? true : activeMatch.host_completed;
+      const guestCompleted = !isHost ? true : activeMatch.guest_completed;
+      const nextStatus = (hostCompleted && guestCompleted) ? "completed" : activeMatch.status;
+
+      const { data, error } = await supabase
+        .from("matches")
+        .update({
+          host_completed: hostCompleted,
+          guest_completed: guestCompleted,
+          status: nextStatus,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", activeMatch.id)
+        .select()
+        .single();
+
+      if (error) return alert("完了更新エラー: " + error.message);
+      activeMatch = data;
+      document.getElementById("chat-status-badge").textContent = data.status;
+      renderAgreementUI(data);
+      await refreshSession();
+      await loadPosts();
+    }
+
+    async function loadMessages(matchId) {
+      const { data, error } = await supabase
+        .from("messages")
+        .select("*")
+        .eq("match_id", matchId)
+        .order("created_at", { ascending: true });
+
+      if (error) {
+        chatLog.textContent = "読み込みエラー: " + error.message;
+        return;
+      }
+      chatLog.innerHTML = (data || []).map(m => {
+        const mine = currentUser && m.sender_id === currentUser.id;
+        return `
+          <div class="msg ${mine ? "mine" : ""}">
+            <div class="msg-meta">${mine ? "自分" : "相手"} / ${esc(new Date(m.created_at).toLocaleTimeString("ja-JP"))}</div>
+            <div>${esc(m.body)}</div>
+          </div>
+        `;
+      }).join("") || `<div class="muted">まだメッセージはありません</div>`;
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function subscribeMessages(matchId) {
+      unsubscribeChat();
+      msgChannel = supabase
+        .channel("room-" + matchId)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `match_id=eq.${matchId}` }, () => loadMessages(matchId))
+        .subscribe();
+    }
+
+    async function sendMessage() {
+      if (!activeMatch || !currentUser) return;
+      const input = document.getElementById("chat-input");
+      const body = input.value.trim();
+      if (!body) return;
+
+      const { error } = await supabase.from("messages").insert({
+        match_id: activeMatch.id,
+        sender_id: currentUser.id,
+        body
+      });
+      if (error) return alert("送信エラー: " + error.message);
+      input.value = "";
+      await loadMessages(activeMatch.id);
+    }
+
+    document.getElementById("btn-signup").onclick = async () => {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      const { error } = await supabase.auth.signUp({ email, password });
+      authStatus.textContent = error ? error.message : "登録完了（メール確認が必要な場合があります）";
+      await refreshSession();
+    };
 
     document.getElementById("btn-login").onclick = async () => {
       const email = document.getElementById("email").value;
@@ -601,90 +762,38 @@
       await loadPosts();
     };
 
-    document.getElementById("btn-save-profile").onclick = async () => {
-      if (!currentUser) return;
-      const accStatus = document.getElementById("acc-status");
-      const displayName = document.getElementById("acc-display-name").value.trim();
-      const xHandle = document.getElementById("acc-x-handle").value.replace(/^@/, "").trim();
-
-      accStatus.textContent = "保存中...";
-      const { error } = await supabase
-        .from("users")
-        .update({
-          display_name: displayName || null,
-          x_handle: xHandle || null
-        })
-        .eq("id", currentUser.id);
-
-      if (error) {
-        accStatus.textContent = "保存エラー: " + error.message;
-        return;
-      }
-      accStatus.textContent = "プロフィールを保存しました";
-      userMap.delete(currentUser.id);
-      await refreshSession();
-      await loadPosts();
-    };
-
     btnLogout.onclick = async () => {
       await supabase.auth.signOut();
       await refreshSession();
       await loadPosts();
     };
 
-    document.getElementById("btn-post-offer").onclick = async () => {
+    document.getElementById("btn-post").onclick = async () => {
       if (!currentUser) return alert("ログインしてください");
-      const statusEl = document.getElementById("offer-status");
-      statusEl.textContent = "投稿中...";
-
       const payload = {
         author_id: currentUser.id,
-        offer_group: document.getElementById("offer_group").value.trim(),
+        offer_group: document.getElementById("offer_group").value,
         want_group: "",
-        event_date: document.getElementById("offer_date").value,
-        venue: document.getElementById("offer_venue").value.trim(),
-        benefit_summary: document.getElementById("offer_benefit").value.trim(),
-        ticket_policy: document.getElementById("offer_policy").value,
+        event_date: document.getElementById("event_date").value,
+        venue: document.getElementById("venue").value,
+        benefit_summary: document.getElementById("benefit_summary").value,
+        ticket_policy: document.getElementById("ticket_policy").value,
       };
       const { error } = await supabase.from("posts").insert(payload);
-      if (error) {
-        statusEl.textContent = "投稿エラー: " + error.message;
-        return;
-      }
-      statusEl.textContent = "";
-      currentFilter = "offer";
-      document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === "offer"));
+      if (error) return alert("投稿エラー: " + error.message);
       await loadPosts();
       switchTab("board");
     };
 
-    document.getElementById("btn-post-join").onclick = async () => {
-      if (!currentUser) return alert("ログインしてください");
-      const statusEl = document.getElementById("join-status");
-      statusEl.textContent = "投稿中...";
-
-      const payload = {
-        author_id: currentUser.id,
-        offer_group: JOIN_PREFIX,
-        want_group: document.getElementById("join_want_group").value.trim(),
-        event_date: document.getElementById("join_date").value,
-        venue: document.getElementById("join_venue").value.trim(),
-        benefit_summary: document.getElementById("join_benefit").value.trim(),
-        ticket_policy: document.getElementById("join_policy").value,
-      };
-      const { error } = await supabase.from("posts").insert(payload);
-      if (error) {
-        statusEl.textContent = "投稿エラー: " + error.message;
-        return;
-      }
-      statusEl.textContent = "";
-      currentFilter = "join";
-      document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === "join"));
-      await loadPosts();
-      switchTab("board");
+    document.getElementById("btn-save-agree").onclick = () => saveAgreement(false);
+    document.getElementById("btn-toggle-agree").onclick = () => saveAgreement(true);
+    document.getElementById("btn-complete").onclick = markCompleted;
+    document.getElementById("btn-send").onclick = sendMessage;
+    document.getElementById("chat-input").onkeydown = (e) => {
+      if (e.key === "Enter") sendMessage();
     };
-
     document.getElementById("btn-reload-posts").onclick = loadPosts;
+    document.getElementById("btn-reload-matches").onclick = loadMatches;
 
     await refreshSession();
     await loadPosts();
