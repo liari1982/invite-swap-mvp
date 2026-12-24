@@ -426,7 +426,6 @@
               <button class="secondary" id="btn-save-agree" type="button">条件・メモを保存</button>
               <button class="primary" id="btn-toggle-agree" type="button">合意する</button>
             </div>
-            <div class="muted" id="agree-status" style="margin-top:8px;"></div>
             <div class="agree-note" id="agree-flow-note"></div>
             <div class="agree-note" id="agree-permission-note"></div>
 
@@ -454,12 +453,10 @@
                 <button class="ok" id="btn-submit-review" type="button">評価を送信</button>
               </div>
               <input id="review-comment" placeholder="ひとことメモ（任意・例：時間通りで助かりました）" style="margin-top:6px;" />
-              <div class="muted" id="review-status" style="margin-top:6px;"></div>
             </div>
             <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
               <input id="cancel-reason" placeholder="キャンセル理由（例：体調不良 / 都合がつかなくなった）" style="margin-bottom:8px;" />
               <button class="danger" id="btn-toggle-cancel" type="button">キャンセルを申請する</button>
-              <div class="muted" id="cancel-status" style="margin-top:6px;"></div>
             </div>
           </div>
         </div>
@@ -565,12 +562,6 @@
       agreed: "合意済み",
       completed: "完了",
       cancelled: "キャンセル済み"
-    };
-
-    const ratingLabel = {
-      good: "良い",
-      ok: "普通",
-      bad: "悪い"
     };
 
     function setStatusBadge(el, status) {
@@ -1156,7 +1147,6 @@
       updateAgreeButtonState(match);
 
       const myReview = isHost ? ag.host_review : ag.guest_review;
-      const partnerReview = isHost ? ag.guest_review : ag.host_review;
       const reviewSelect = document.getElementById("review-rating");
       const reviewComment = document.getElementById("review-comment");
       const reviewBtn = document.getElementById("btn-submit-review");
@@ -1168,12 +1158,6 @@
       }
       reviewBtn.disabled = match.status === "cancelled" || match.status === "completed" || Boolean(myReview);
       reviewBtn.textContent = myReview ? "評価済み" : "評価を送信";
-
-      const myRevText = myReview ? `${ratingLabel[myReview.rating] || myReview.rating}（済）` : "未";
-      const partnerRevText = partnerReview ? `${ratingLabel[partnerReview.rating] || partnerReview.rating}（済）` : "未";
-      const countedText = ag.counted_for_completion ? " / 実績加算済み" : " / 双方評価で実績加算";
-      document.getElementById("review-status").textContent =
-        `評価：募集主 ${ag.host_review ? ratingLabel[ag.host_review.rating] : "未"} / 参加者 ${ag.guest_review ? ratingLabel[ag.guest_review.rating] : "未"}（自分:${myRevText}・相手:${partnerRevText}${countedText}）`;
 
       const reasonInput = document.getElementById("cancel-reason");
       reasonInput.value = ag.cancel_reason || "";
@@ -1194,12 +1178,6 @@
         cancelBtn.textContent = "キャンセルを申請する";
         cancelBtn.className = "danger";
       }
-
-      const reasonText = ag.cancel_reason ? ` / 理由：${ag.cancel_reason}` : "";
-      document.getElementById("agree-status").textContent =
-        `保存：募集主 ${ag.host_saved ? "保存済" : "未保存"} / 参加者 ${ag.guest_saved ? "保存済" : "未保存"}　合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 参加者 ${ag.guest_agreed ? "OK" : "未"}`;
-      document.getElementById("cancel-status").textContent =
-        `キャンセル：募集主 ${ag.host_cancel_agreed ? "申請/承認済" : "未"} / 参加者 ${ag.guest_cancel_agreed ? "申請/承認済" : "未"}${reasonText}`;
     }
 
     async function saveAgreement(toggleMyAgreement = false) {
