@@ -158,6 +158,7 @@
     .row { display: flex; gap: 8px; flex-wrap: wrap; }
     .row > * { flex: 1 1 160px; }
     button { font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
     button.secondary { background: #f1f3f5; color: var(--ink); }
     button.ok { background: #ebf5ff; border-color: #99c2ff; color: var(--ok); }
@@ -436,7 +437,7 @@
             </label>
             <div class="row">
               <button class="secondary" id="btn-save-agree" type="button">条件・メモを保存</button>
-              <button class="primary" id="btn-toggle-agree" type="button">合意する / 解除</button>
+              <button class="primary" id="btn-toggle-agree" type="button">合意する</button>
             </div>
             <div class="muted" id="agree-status" style="margin-top:8px;"></div>
 
@@ -444,17 +445,12 @@
               <button class="ok" id="btn-complete" type="button">交換完了にする</button>
             </div>
             <div class="muted" id="complete-status" style="margin-top:6px;"></div>
-
-            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
-              <button class="danger" id="btn-toggle-cancel" type="button">キャンセル同意を切替</button>
-              <div class="muted" id="cancel-status" style="margin-top:6px;"></div>
-            </div>
           </div>
 
           <div>
             <div class="chat-lock" id="chat-lock">
               双方が合意するとメッセージができるようになります。<br />
-              左の「合意画面」で条件・メモを確認し、「合意する / 解除」を押してください。
+              左の「合意画面」で条件・メモを確認し、「合意する」を押してください。
             </div>
             <div id="chat-area" class="hidden">
               <div id="chat-log" class="chat-log"></div>
@@ -462,6 +458,10 @@
                 <input id="chat-input" placeholder="メッセージを入力..." />
                 <button class="primary" id="btn-send" type="button" style="flex:0 0 88px;">送信</button>
               </div>
+            </div>
+            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
+              <button class="danger" id="btn-toggle-cancel" type="button">キャンセルに同意する</button>
+              <div class="muted" id="cancel-status" style="margin-top:6px;"></div>
             </div>
           </div>
         </div>
@@ -998,11 +998,29 @@
 
     function renderAgreementUI(match) {
       const ag = match.agreement || {};
+      const isHost = currentUser && match.host_id === currentUser.id;
+      const iAgreed = isHost ? Boolean(ag.host_agreed) : Boolean(ag.guest_agreed);
+      const iCancelAgreed = isHost ? Boolean(ag.host_cancel_agreed) : Boolean(ag.guest_cancel_agreed);
+      const locked = match.status === "completed" || match.status === "cancelled";
+
       document.getElementById("agree-request").value = ag.exchange_request || "";
       document.getElementById("agree-payment").value = ag.payment_method || "";
       document.getElementById("agree-meetup").value = ag.meetup_place_time || "";
       document.getElementById("agree-cancel").value = ag.cancel_policy || "";
       document.getElementById("agree-newbie").checked = Boolean(ag.newbie_rule_checked);
+
+      const toggleBtn = document.getElementById("btn-toggle-agree");
+      toggleBtn.disabled = match.status === "cancelled";
+      toggleBtn.textContent = iAgreed ? "合意を解除する" : "合意する";
+      toggleBtn.className = iAgreed ? "secondary" : "primary";
+
+      document.getElementById("btn-save-agree").disabled = match.status === "cancelled";
+      document.getElementById("btn-complete").disabled = locked;
+
+      const cancelBtn = document.getElementById("btn-toggle-cancel");
+      cancelBtn.disabled = locked;
+      cancelBtn.textContent = iCancelAgreed ? "キャンセル同意を解除する" : "キャンセルに同意する";
+      cancelBtn.className = iCancelAgreed ? "secondary" : "danger";
 
       document.getElementById("agree-status").textContent =
         `合意：募集主 ${ag.host_agreed ? "OK" : "未"} / 参加者 ${ag.guest_agreed ? "OK" : "未"}`;
