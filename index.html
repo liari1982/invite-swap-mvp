@@ -668,6 +668,7 @@
     let chatImageFile = null;
     const broadcastImageFiles = new Map();
     let activeMatch = null;
+    let activePairMatch = null; // 交換ペアのもう一方（表示は1つにまとめる）
     let msgChannel = null;
     let badgeChannel = null;
     const unreadByMatch = new Map();
@@ -876,7 +877,7 @@
         data.forEach(msg => {
           const match = byId.get(msg.match_id);
           if (!match) return;
-          if (activeMatch && activeMatch.id === msg.match_id && canChat(match)) return;
+          if (activeMatch && activeMatchIds().includes(msg.match_id) && canChat(match)) return;
           const readAt = lastReadAt(match);
           if (!readAt || msg.created_at > readAt) {
             unreadByMatch.set(msg.match_id, (unreadByMatch.get(msg.match_id) || 0) + 1);
@@ -1578,12 +1579,40 @@
       (data || []).forEach(post => postMap.set(post.id, post));
     }
 
-    function matchDateBadgeHtml(post) {
-      const dObj = post?.event_date ? new Date(post.event_date + "T00:00:00") : null;
-      const dow = dObj ? "日月火水木金土"[dObj.getDay()] + "曜" : "";
-      const md = dObj ? `${dObj.getMonth() + 1}/${dObj.getDate()}` : "未定";
-      const yr = dObj ? `${dObj.getFullYear()}` : "";
-      return `<div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span>${formatStartTime(post?.start_time) ? `<span class="start-time">${esc(formatStartTime(post.start_time))}開演</span>` : ""}</div>`;
+    function exchangePostIdOf(m) {
+      return m?.exchange_post_id || m?.agreement?.exchange_post_id || null;
+    }
+    // 交換成立で自動作成された逆向きマッチを探す
+    function reciprocalOf(m, list = allMatches) {
+      const exId = exchangePostIdOf(m);
+      if (!exId) return null;
+      return list.find(o => o.id !== m.id
+        && o.post_id === exId
+        && exchangePostIdOf(o) === m.post_id
+        && o.host_id === m.guest_id
+        && o.guest_id === m.host_id) || null;
+    }
+    // 交換ペアは表示上1件にまとめる。内部データ（matches2件）はそのまま。
+    // 代表（合意画面・新規メッセージの宛先）は先に作られた申請側マッチ。
+    function matchGroups(matches) {
+      const used = new Set();
+      const groups = [];
+      for (const m of matches) {
+        if (used.has(m.id)) continue;
+        const pair = reciprocalOf(m, matches);
+        if (pair) {
+          used.add(m.id); used.add(pair.id);
+          const primary = String(m.created_at || "") <= String(pair.created_at || "") ? m : pair;
+          groups.push({ primary, pair: primary === m ? pair : m });
+        } else {
+          used.add(m.id);
+          groups.push({ primary: m, pair: null });
+        }
+      }
+      return groups;
+    }
+    function activeMatchIds() {
+      return [activeMatch?.id, activePairMatch?.id].filter(Boolean);
     }
 
     async function loadMatches() {
@@ -1614,39 +1643,40 @@
       renderBroadcast();
       renderBulkReview();
 
-      matchesList.innerHTML = matches.map(m => {
-        const isHost = m.host_id === currentUser.id;
-        const partnerId = isHost ? m.guest_id : m.host_id;
+      matchesList.innerHTML = matchGroups(matches).map(({ primary: m, pair }) => {
+        const partnerId = m.host_id === currentUser.id ? m.guest_id : m.host_id;
         const partner = userMap.get(partnerId);
         const post = postMap.get(m.post_id);
-        const exchangePostId = m.exchange_post_id || m.agreement?.exchange_post_id;
+        const exchangePostId = exchangePostIdOf(m);
         const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
         const st = m.status || "negotiating";
-        const isOpen = activeMatch && activeMatch.id === m.id;
+        const isOpen = activeMatch && (activeMatch.id === m.id || activePairMatch?.id === m.id);
         const isExchange = m.agreement?.apply_type === "exchange" || Boolean(exchangePostId);
-        const direction = isHost ? "あなたが招待する側" : "あなたが招待される側";
-        const exchangeLine = isExchange
-          ? `<div class="match-exchange-line">交換：${exchangePost
-              ? `${esc(postDateText(exchangePost))} ${esc(exchangePost.offer_group)}（${esc(exchangePost.venue || "会場未定")}）`
-              : "相手の募集情報は合意画面で確認できます"}</div>`
-          : "";
         const ratingText = ratingSummaryText(partnerId);
+        const unread = (unreadByMatch.get(m.id) || 0) + (pair ? (unreadByMatch.get(pair.id) || 0) : 0);
+        const isNew = newApplicationIds.has(m.id) || (pair && newApplicationIds.has(pair.id));
+        const liveLine = (livePost, direction) => `
+                <div class="swap-text">${esc(postDateText(livePost))} ${esc(livePost?.offer_group || "ライブ招待")}</div>
+                <div class="venue-line">${esc(livePost?.venue || "会場未定")}</div>
+                <div class="match-direction">${direction}</div>`;
+        const dirOf = (match) => match.host_id === currentUser.id ? "あなたが招待する側" : "あなたが招待される側";
+        // 交換は両ライブを1件の中に並べる（合意画面も1つ）
+        const livesHtml = isExchange
+          ? liveLine(post, dirOf(m)) + (exchangePost
+              ? liveLine(exchangePost, pair ? dirOf(pair) : (m.host_id === currentUser.id ? "あなたが招待される側" : "あなたが招待する側"))
+              : `<div class="match-exchange-line">交換：相手の募集情報は合意画面で確認できます</div>`)
+          : liveLine(post, dirOf(m));
 
         return `
           <div class="item">
-            <div class="item-main">
-              ${matchDateBadgeHtml(post)}
-              <div class="item-body">
-                <div class="swap-text">${esc(post?.offer_group || "ライブ招待")}</div>
-                <div class="venue-line">${esc(post?.venue || "会場未定")}</div>
-                <div class="match-direction">${direction}${isExchange ? "（交換申請）" : ""}</div>
-                ${exchangeLine}
-                <div class="match-partner-line">相手：${esc(publicName(partner, "相手"))}${handleTextOf(partner)} / 実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</div>
-                <div class="item-top">
-                  <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
-                  ${newApplicationIds.has(m.id) ? `<span class="item-badge">新しい申込</span>` : ""}
-                  ${unreadByMatch.get(m.id) ? `<span class="item-badge">未読 ${unreadByMatch.get(m.id) > 99 ? "99+" : unreadByMatch.get(m.id)}</span>` : ""}
-                </div>
+            <div class="item-body">
+              ${isExchange ? `<div class="match-direction">交換マッチ</div>` : ""}
+              ${livesHtml}
+              <div class="match-partner-line">相手：${esc(publicName(partner, "相手"))}${handleTextOf(partner)} / 実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</div>
+              <div class="item-top">
+                <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
+                ${isNew ? `<span class="item-badge">新しい申込</span>` : ""}
+                ${unread ? `<span class="item-badge">未読 ${unread > 99 ? "99+" : unread}</span>` : ""}
               </div>
             </div>
             <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
@@ -1683,6 +1713,7 @@
         }
       }
       activeMatch = null;
+      activePairMatch = null;
       unsubscribeChat();
       chatBox.classList.add("hidden");
       document.getElementById("chat-input").value = "";
@@ -1716,14 +1747,15 @@
       }
       const exchangePostId = match.exchange_post_id || match.agreement?.exchange_post_id;
       const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
+      const isHost = currentUser && match.host_id === currentUser.id;
       el.innerHTML = `
         <div class="agree-slot">
-          <div class="agree-slot-label">招待枠</div>
+          <div class="agree-slot-label">招待枠（${isHost ? "あなたが招待する側" : "あなたが招待される側"}）</div>
           <div class="target-summary">${postDetailHtml(post)}</div>
         </div>
         ${exchangePost ? `
         <div class="agree-slot">
-          <div class="agree-slot-label">交換招待枠</div>
+          <div class="agree-slot-label">交換招待枠（${isHost ? "あなたが招待される側" : "あなたが招待する側"}）</div>
           <div class="target-summary">${postDetailHtml(exchangePost)}</div>
         </div>` : ""}
       `;
@@ -1743,27 +1775,47 @@
         .single();
 
       if (error || !match) return alert("合意画面を開けませんでした");
+      // 交換ペアは合意画面を1つにまとめる。代表は先に作られた申請側マッチで、
+      // 新規メッセージは代表に送る。既存メッセージは両方を合わせて表示する。
       activeMatch = match;
-      await markMatchSeen(match);
+      activePairMatch = null;
+      const exId = exchangePostIdOf(match);
+      if (exId) {
+        const { data: reciprocal } = await supabase
+          .from("matches").select("*")
+          .eq("post_id", exId).eq("host_id", match.guest_id).eq("guest_id", match.host_id)
+          .maybeSingle();
+        if (reciprocal && exchangePostIdOf(reciprocal) === match.post_id) {
+          if (String(reciprocal.created_at || "") < String(match.created_at || "")) {
+            activeMatch = reciprocal;
+            activePairMatch = match;
+          } else {
+            activePairMatch = reciprocal;
+          }
+        }
+      }
+      await ensureMatchPosts([activeMatch, activePairMatch].filter(Boolean));
+      await markMatchSeen(activeMatch);
+      if (activePairMatch) await markMatchSeen(activePairMatch);
       chatBox.classList.remove("hidden");
       await loadMatches();
 
-      const partnerId = match.host_id === currentUser.id ? match.guest_id : match.host_id;
+      const partnerId = activeMatch.host_id === currentUser.id ? activeMatch.guest_id : activeMatch.host_id;
       await fetchUsersMap([partnerId]);
       const partner = userMap.get(partnerId);
 
       document.getElementById("chat-title").textContent =
         `合意画面＆メッセージ：${publicName(partner, "相手")}（実績 ${partner?.completed_count ?? 0}${ratingSummaryText(partnerId) ? `・${ratingSummaryText(partnerId)}` : ""}）`;
-      setStatusBadge(document.getElementById("chat-status-badge"), match.status);
+      setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
 
       setReviewRating("good");
-      renderTargetPostSummary(match);
-      renderAgreementUI(match);
-      syncChatGate(match);
+      renderTargetPostSummary(activeMatch);
+      renderAgreementUI(activeMatch);
+      syncChatGate(activeMatch);
 
-      if (canChat(match)) {
-        await loadMessages(match.id);
-        subscribeMessages(match.id);
+      if (canChat(activeMatch)) {
+        await loadMessages();
+        subscribeMessages();
       } else {
         unsubscribeChat();
       }
@@ -1819,16 +1871,24 @@
     function renderAgreementUI(match) {
       const ag = match.agreement || {};
       const isHost = currentUser && match.host_id === currentUser.id;
-      const iCancelAgreed = isHost ? Boolean(ag.host_cancel_agreed) : Boolean(ag.guest_cancel_agreed);
-      const partnerCancelAgreed = isHost ? Boolean(ag.guest_cancel_agreed) : Boolean(ag.host_cancel_agreed);
+      const pairAg = activePairMatch?.agreement || {};
+      const pairIsHost = activePairMatch && currentUser && activePairMatch.host_id === currentUser.id;
+      const iCancelAgreed = (isHost ? Boolean(ag.host_cancel_agreed) : Boolean(ag.guest_cancel_agreed))
+        || (activePairMatch ? (pairIsHost ? Boolean(pairAg.host_cancel_agreed) : Boolean(pairAg.guest_cancel_agreed)) : false);
+      const partnerCancelAgreed = (isHost ? Boolean(ag.guest_cancel_agreed) : Boolean(ag.host_cancel_agreed))
+        || (activePairMatch ? (pairIsHost ? Boolean(pairAg.guest_cancel_agreed) : Boolean(pairAg.host_cancel_agreed)) : false);
       const locked = match.status === "completed" || match.status === "cancelled";
 
       updateAgreeButtonState(match);
 
-      const myReview = isHost ? ag.host_review : ag.guest_review;
+      const myReview = (isHost ? ag.host_review : ag.guest_review)
+        || (activePairMatch ? (pairIsHost ? pairAg.host_review : pairAg.guest_review) : null);
+      const myReviewAll = !activePairMatch || Boolean(
+        (isHost ? ag.host_review : ag.guest_review)
+        && (pairIsHost ? pairAg.host_review : pairAg.guest_review));
       const reviewComment = document.getElementById("review-comment");
       const reviewBtn = document.getElementById("btn-submit-review");
-      const reviewLocked = match.status === "cancelled" || match.status === "completed" || Boolean(myReview);
+      const reviewLocked = match.status === "cancelled" || (match.status === "completed" && myReviewAll) || myReviewAll;
       if (myReview) {
         setReviewRating(myReview.rating || "good", reviewLocked);
         reviewComment.value = myReview.comment || "";
@@ -1837,7 +1897,7 @@
         reviewComment.value = "";
       }
       reviewBtn.disabled = reviewLocked;
-      reviewBtn.textContent = myReview ? "評価済み" : "評価を送信";
+      reviewBtn.textContent = myReviewAll && myReview ? "評価済み" : "評価を送信";
 
       const reasonInput = document.getElementById("cancel-reason");
       reasonInput.value = ag.cancel_reason || "";
@@ -1889,56 +1949,57 @@
       renderAgreementUI(data);
       syncChatGate(data);
       if (canChat(data)) {
-        await loadMessages(data.id);
-        subscribeMessages(data.id);
+        await loadMessages();
+        subscribeMessages();
       } else {
         unsubscribeChat();
       }
       await loadMatches();
+      // 合意で逆向きマッチが自動成立していたら、同じ合意画面に取り込む
+      const reciprocal = reciprocalOf(activeMatch);
+      if (reciprocal && !activePairMatch) {
+        activePairMatch = reciprocal;
+        await loadMessages();
+        subscribeMessages();
+      }
     }
 
     async function submitReview() {
       if (!activeMatch || !currentUser) return;
       if (activeMatch.status === "cancelled") return alert("キャンセル済みのマッチは評価できません");
-      if (activeMatch.status === "completed") return alert("すでに完了しています");
-
-      const isHost = activeMatch.host_id === currentUser.id;
-      const prev = activeMatch.agreement || {};
-      if (isHost && prev.host_review) return alert("すでに評価を送信済みです");
-      if (!isHost && prev.guest_review) return alert("すでに評価を送信済みです");
 
       const rating = selectedReviewRating;
       const comment = document.getElementById("review-comment").value.trim() || null;
       const myReview = { rating, comment, at: new Date().toISOString() };
-
-      const hostReview = isHost ? myReview : (prev.host_review || null);
-      const guestReview = !isHost ? myReview : (prev.guest_review || null);
-      const bothReviewed = Boolean(hostReview && guestReview);
-
-      const nextAgreement = {
-        ...prev,
-        host_review: hostReview,
-        guest_review: guestReview,
-      };
-
-      const { data, error } = await supabase
-        .from("matches")
-        .update({
-          agreement: nextAgreement,
-          host_completed: isHost ? true : activeMatch.host_completed,
-          guest_completed: !isHost ? true : activeMatch.guest_completed,
-          status: bothReviewed ? "completed" : activeMatch.status,
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", activeMatch.id)
-        .select()
-        .single();
-
-      if (error) return alert("評価送信エラー: " + error.message);
-      activeMatch = data;
-      // 実績の加算はDBトリガー(007)が行う。相手から受けた評価が
-      // 良い・普通の人だけ +1 され、クライアント側では加算しない
-      // (二重カウント防止)。
+      // 交換ペアは合意画面1つで、内部の2件それぞれに自分の評価を入れる
+      // （実績・一括評価の既存の数え方を変えないため）。評価済みの件は触らない。
+      const targets = [activeMatch, activePairMatch].filter(Boolean);
+      let updated = 0;
+      for (const target of targets) {
+        const isHost = target.host_id === currentUser.id;
+        const prev = target.agreement || {};
+        if (isHost ? prev.host_review : prev.guest_review) continue;
+        const hostReview = isHost ? myReview : (prev.host_review || null);
+        const guestReview = !isHost ? myReview : (prev.guest_review || null);
+        const bothReviewed = Boolean(hostReview && guestReview);
+        const { data, error } = await supabase
+          .from("matches")
+          .update({
+            agreement: { ...prev, host_review: hostReview, guest_review: guestReview },
+            host_completed: isHost ? true : target.host_completed,
+            guest_completed: !isHost ? true : target.guest_completed,
+            status: bothReviewed ? "completed" : target.status,
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", target.id)
+          .select()
+          .single();
+        if (error) return alert("評価送信エラー: " + error.message);
+        if (target.id === activeMatch.id) activeMatch = data; else activePairMatch = data;
+        updated += 1;
+      }
+      if (updated === 0) return alert("すでに評価を送信済みです");
+      // 実績の加算はDBトリガー(007)が行う。クライアント側では加算しない（二重カウント防止）。
 
       setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
       renderAgreementUI(activeMatch);
@@ -1954,8 +2015,12 @@
 
       const isHost = activeMatch.host_id === currentUser.id;
       const prev = activeMatch.agreement || {};
-      const myPrev = isHost ? Boolean(prev.host_cancel_agreed) : Boolean(prev.guest_cancel_agreed);
-      const partnerPrev = isHost ? Boolean(prev.guest_cancel_agreed) : Boolean(prev.host_cancel_agreed);
+      const pairAg = activePairMatch?.agreement || {};
+      const pairIsHost = activePairMatch && activePairMatch.host_id === currentUser.id;
+      const myPrev = (isHost ? Boolean(prev.host_cancel_agreed) : Boolean(prev.guest_cancel_agreed))
+        || (activePairMatch ? (pairIsHost ? Boolean(pairAg.host_cancel_agreed) : Boolean(pairAg.guest_cancel_agreed)) : false);
+      const partnerPrev = (isHost ? Boolean(prev.guest_cancel_agreed) : Boolean(prev.host_cancel_agreed))
+        || (activePairMatch ? (pairIsHost ? Boolean(pairAg.guest_cancel_agreed) : Boolean(pairAg.host_cancel_agreed)) : false);
       const nextMine = !myPrev;
       const reason = document.getElementById("cancel-reason").value.trim();
 
@@ -1963,27 +2028,31 @@
         return alert("キャンセル理由を入力してください");
       }
 
-      const nextAgreement = {
-        ...prev,
-        host_cancel_agreed: isHost ? nextMine : Boolean(prev.host_cancel_agreed),
-        guest_cancel_agreed: !isHost ? nextMine : Boolean(prev.guest_cancel_agreed),
-        cancel_reason: nextMine ? (reason || prev.cancel_reason || null) : (partnerPrev ? prev.cancel_reason || null : null),
-      };
-      const nextStatus = (nextAgreement.host_cancel_agreed && nextAgreement.guest_cancel_agreed) ? "cancelled" : activeMatch.status;
-
-      const { data, error } = await supabase
-        .from("matches")
-        .update({ agreement: nextAgreement, status: nextStatus, updated_at: new Date().toISOString() })
-        .eq("id", activeMatch.id)
-        .select()
-        .single();
-
-      if (error) return alert("キャンセル申請エラー: " + error.message);
-      activeMatch = data;
-      setStatusBadge(document.getElementById("chat-status-badge"), data.status);
-      renderAgreementUI(data);
-      syncChatGate(data);
-      if (!canChat(data)) unsubscribeChat();
+      // 交換ペアは合意画面1つで、内部の2件に同じキャンセル申請を反映する
+      for (const target of [activeMatch, activePairMatch].filter(Boolean)) {
+        const tIsHost = target.host_id === currentUser.id;
+        const tPrev = target.agreement || {};
+        const tPartnerPrev = tIsHost ? Boolean(tPrev.guest_cancel_agreed) : Boolean(tPrev.host_cancel_agreed);
+        const nextAgreement = {
+          ...tPrev,
+          host_cancel_agreed: tIsHost ? nextMine : Boolean(tPrev.host_cancel_agreed),
+          guest_cancel_agreed: !tIsHost ? nextMine : Boolean(tPrev.guest_cancel_agreed),
+          cancel_reason: nextMine ? (reason || tPrev.cancel_reason || null) : (tPartnerPrev ? tPrev.cancel_reason || null : null),
+        };
+        const nextStatus = (nextAgreement.host_cancel_agreed && nextAgreement.guest_cancel_agreed) ? "cancelled" : target.status;
+        const { data, error } = await supabase
+          .from("matches")
+          .update({ agreement: nextAgreement, status: nextStatus, updated_at: new Date().toISOString() })
+          .eq("id", target.id)
+          .select()
+          .single();
+        if (error) return alert("キャンセル申請エラー: " + error.message);
+        if (target.id === activeMatch.id) activeMatch = data; else activePairMatch = data;
+      }
+      setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
+      renderAgreementUI(activeMatch);
+      syncChatGate(activeMatch);
+      if (!canChat(activeMatch)) unsubscribeChat();
       await loadMatches();
     }
 
@@ -2104,8 +2173,8 @@
       broadcastImageFiles.delete(postId);
       renderBroadcast();
       status.textContent = `${recipients.length}人に送信しました`;
-      if (activeMatch && recipients.some(m => m.id === activeMatch.id)) {
-        await loadMessages(activeMatch.id);
+      if (activeMatch && recipients.some(m => activeMatchIds().includes(m.id))) {
+        await loadMessages();
       }
     }
 
@@ -2247,11 +2316,15 @@
       await loadPosts();
     }
 
-    async function loadMessages(matchId) {
+    // 交換ペアのメッセージは両マッチ分を時系列に混ぜて1本で表示する。
+    // 新規送信は代表マッチ（申請側）宛て。既存メッセージは移動しない。
+    async function loadMessages() {
+      const ids = activeMatchIds();
+      if (ids.length === 0) return;
       const { data, error } = await supabase
         .from("messages")
         .select("*")
-        .eq("match_id", matchId)
+        .in("match_id", ids)
         .order("created_at", { ascending: true });
 
       if (error) {
@@ -2282,17 +2355,21 @@
         `;
       }).join("") || `<div class="chat-empty">メッセージはまだありません</div>`;
       chatLog.scrollTop = chatLog.scrollHeight;
-      if (activeMatch && activeMatch.id === matchId && canChat(activeMatch)) {
+      if (activeMatch && canChat(activeMatch)) {
         markMatchSeen(activeMatch);
+        if (activePairMatch) markMatchSeen(activePairMatch);
       }
     }
 
-    function subscribeMessages(matchId) {
+    function subscribeMessages() {
       unsubscribeChat();
-      msgChannel = supabase
-        .channel("room-" + matchId)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `match_id=eq.${matchId}` }, () => loadMessages(matchId))
-        .subscribe();
+      const ids = activeMatchIds();
+      if (ids.length === 0) return;
+      msgChannel = supabase.channel("room-" + ids.join("-"));
+      ids.forEach(id => {
+        msgChannel.on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `match_id=eq.${id}` }, () => loadMessages());
+      });
+      msgChannel.subscribe();
     }
 
     async function sendMessage() {
@@ -2329,7 +2406,7 @@
       chatImageFile = null;
       document.getElementById("chat-image").value = "";
       renderImagePreview(document.getElementById("chat-image-preview"), null, () => {});
-      await loadMessages(activeMatch.id);
+      await loadMessages();
     }
 
     // ---- 認証まわり（日本語エラー・確認メール再送・パスワード再設定） ----
