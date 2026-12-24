@@ -196,6 +196,10 @@
     .bottom-nav-inner{padding:0}
     .nav-btn{border-radius:0;padding:9px 2px 8px}
     .nav-btn.active{color:var(--red);background:transparent;box-shadow:inset 0 2px 0 var(--red)}
+    .nav-btn{position:relative}
+    .nav-badge{position:absolute;top:3px;left:calc(50% + 4px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--red);color:#fff;font-size:10.5px;font-weight:900;line-height:17px;text-align:center}
+    .nav-badge.hidden{display:none}
+    .item-badge{display:inline-block;padding:2px 7px;border-radius:3px;background:var(--red);color:#fff;font-size:11px;font-weight:800;vertical-align:1px}
     @media(max-width:480px){.panel{padding:16px 0}}
 
     /* ===== チケプラ/チケット流通へ一段寄せ: カテゴリナビ・検索ボックス・見出し帯・表形式リスト ===== */
@@ -549,6 +553,7 @@
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
         <span>マッチ</span>
+        <span class="nav-badge hidden" id="matches-nav-badge" aria-label="新着件数"></span>
       </button>
       <button class="nav-btn" data-tab="account" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -573,6 +578,9 @@
     const broadcastImageFiles = new Map();
     let activeMatch = null;
     let msgChannel = null;
+    let badgeChannel = null;
+    const unreadByMatch = new Map();
+    const newApplicationIds = new Set();
     let allPosts = [];
     let allMatches = [];
     let activeCategory = "all";
@@ -642,6 +650,8 @@
         btn.classList.toggle("active", btn.dataset.tab === target);
       });
       window.scrollTo({ top: 0, behavior: "smooth" });
+      if (target === "matches" && currentUser) loadMatches();
+      else if (currentUser) refreshBadges();
     }
 
     document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -702,6 +712,107 @@
       document.getElementById("acc-x-handle").value = me?.x_handle || "";
     }
 
+
+    // ---- サイト内バッジ（未読メッセージ＋新しい申込） ----
+    // 既読は matches の host/guest_last_read_at、申込確認は host_seen_at で管理する(010)。
+    // SQL未実行の間はカラムが無いので、同じ端末のlocalStorageで代用し、表示は壊れない。
+    function badgeStorageKey() { return `wakuchen-badge-${currentUser?.id || "anon"}`; }
+    function loadBadgeLocal() {
+      try { return JSON.parse(localStorage.getItem(badgeStorageKey()) || "{}"); }
+      catch { return {}; }
+    }
+    function saveBadgeLocal(data) {
+      try { localStorage.setItem(badgeStorageKey(), JSON.stringify(data)); } catch {}
+    }
+    function lastReadAt(match) {
+      const isHost = match.host_id === currentUser.id;
+      const dbValue = isHost ? match.host_last_read_at : match.guest_last_read_at;
+      const localValue = loadBadgeLocal()[`read-${match.id}`] || null;
+      if (dbValue && localValue) return dbValue > localValue ? dbValue : localValue;
+      return dbValue || localValue;
+    }
+    function isNewApplication(match) {
+      if (!currentUser || match.host_id !== currentUser.id) return false;
+      if (match.status !== "negotiating") return false;
+      const local = loadBadgeLocal();
+      if (local[`seen-${match.id}`]) return false;
+      if ("host_seen_at" in match) return !match.host_seen_at;
+      // SQL未実行時の初回は、過去の申込まで新着にしない
+      return Boolean(local.baseline && match.created_at > local.baseline);
+    }
+    function renderNavBadge() {
+      const el = document.getElementById("matches-nav-badge");
+      if (!el) return;
+      let total = newApplicationIds.size;
+      unreadByMatch.forEach(n => { total += n; });
+      el.textContent = total > 99 ? "99+" : String(total);
+      el.classList.toggle("hidden", !currentUser || total === 0);
+    }
+    async function refreshBadges() {
+      unreadByMatch.clear();
+      newApplicationIds.clear();
+      if (!currentUser || allMatches.length === 0) { renderNavBadge(); return; }
+      const local = loadBadgeLocal();
+      if (!local.baseline) { local.baseline = new Date().toISOString(); saveBadgeLocal(local); }
+      allMatches.forEach(m => { if (isNewApplication(m)) newApplicationIds.add(m.id); });
+      const { data, error } = await supabase
+        .from("messages")
+        .select("match_id, created_at")
+        .in("match_id", allMatches.map(m => m.id))
+        .neq("sender_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (!error && data) {
+        const byId = new Map(allMatches.map(m => [m.id, m]));
+        data.forEach(msg => {
+          const match = byId.get(msg.match_id);
+          if (!match) return;
+          if (activeMatch && activeMatch.id === msg.match_id && canChat(match)) return;
+          const readAt = lastReadAt(match);
+          if (!readAt || msg.created_at > readAt) {
+            unreadByMatch.set(msg.match_id, (unreadByMatch.get(msg.match_id) || 0) + 1);
+          }
+        });
+      }
+      renderNavBadge();
+    }
+    async function markMatchSeen(match) {
+      if (!match || !currentUser) return;
+      const isHost = match.host_id === currentUser.id;
+      const now = new Date().toISOString();
+      const local = loadBadgeLocal();
+      let changed = false;
+      if (isHost && isNewApplication(match)) { local[`seen-${match.id}`] = now; changed = true; }
+      if (canChat(match)) { local[`read-${match.id}`] = now; changed = true; }
+      if (changed) saveBadgeLocal(local);
+      const patch = {};
+      if (isHost && "host_seen_at" in match && !match.host_seen_at) patch.host_seen_at = now;
+      const readColumn = isHost ? "host_last_read_at" : "guest_last_read_at";
+      if (canChat(match) && readColumn in match) patch[readColumn] = now;
+      if (Object.keys(patch).length) {
+        const { error } = await supabase.from("matches").update(patch).eq("id", match.id);
+        if (!error) Object.assign(match, patch);
+      }
+      const idx = allMatches.findIndex(m => m.id === match.id);
+      if (idx >= 0) Object.assign(allMatches[idx], patch);
+      newApplicationIds.delete(match.id);
+      if (canChat(match)) unreadByMatch.delete(match.id);
+      renderNavBadge();
+    }
+    function subscribeBadges() {
+      if (badgeChannel) { supabase.removeChannel(badgeChannel); badgeChannel = null; }
+      if (!currentUser) return;
+      badgeChannel = supabase
+        .channel("badges-" + currentUser.id)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => refreshBadges())
+        .on("postgres_changes", { event: "*", schema: "public", table: "matches" }, async () => {
+          const { data } = await supabase.from("matches").select("*")
+            .or(`host_id.eq.${currentUser.id},guest_id.eq.${currentUser.id}`);
+          if (data) { allMatches = data; refreshBadges(); }
+        })
+        .subscribe();
+    }
+
     async function refreshSession() {
       const { data: { user } } = await supabase.auth.getUser();
       currentUser = user;
@@ -713,6 +824,7 @@
         myCountBadge.textContent = `実績 ${me?.completed_count ?? 0}`;
         renderAccountUI(user, me);
         await loadMatches();
+        subscribeBadges();
       } else {
         authBox.classList.remove("hidden");
         authBadge.textContent = "未ログイン";
@@ -721,6 +833,11 @@
         matchesList.textContent = "ログインすると表示されます";
         renderAccountUI(null, null);
         unsubscribeChat();
+        if (badgeChannel) { supabase.removeChannel(badgeChannel); badgeChannel = null; }
+        allMatches = [];
+        unreadByMatch.clear();
+        newApplicationIds.clear();
+        renderNavBadge();
         switchTab("board");
       }
     }
@@ -1165,6 +1282,7 @@
       }
       allMatches = matches || [];
       if (!matches || matches.length === 0) {
+        await refreshBadges();
         renderBroadcast();
         matchesList.textContent = "まだマッチはありません。募集一覧から参加したいライブを選んでください。";
         return;
@@ -1172,6 +1290,7 @@
 
       const partnerIds = matches.map(m => m.host_id === currentUser.id ? m.guest_id : m.host_id);
       await fetchUsersMap([currentUser.id, ...partnerIds]);
+      await refreshBadges();
       renderBroadcast();
 
       matchesList.innerHTML = matches.map(m => {
@@ -1190,7 +1309,7 @@
               <strong>${esc(post?.offer_group || "ライブ招待")}（${esc(partner?.display_name || "相手")}${handleText}）</strong>
               <span class="badge status-${esc(st)}">${esc(statusLabel[st] || st)}</span>
             </div>
-            <div class="meta">${role} / 相手の実績 ${partner?.completed_count ?? 0}${ratingSummaryText(isHost ? m.guest_id : m.host_id) ? `（${ratingSummaryText(isHost ? m.guest_id : m.host_id)}）` : ""}${reqText}</div>
+            <div class="meta">${newApplicationIds.has(m.id) ? `<span class="item-badge">新しい申込</span> ` : ""}${unreadByMatch.get(m.id) ? `<span class="item-badge">未読 ${unreadByMatch.get(m.id) > 99 ? "99+" : unreadByMatch.get(m.id)}</span> ` : ""}${role} / 相手の実績 ${partner?.completed_count ?? 0}${ratingSummaryText(isHost ? m.guest_id : m.host_id) ? `（${ratingSummaryText(isHost ? m.guest_id : m.host_id)}）` : ""}${reqText}</div>
             <button class="secondary" type="button" data-open-match="${m.id}" style="width:auto; padding:6px 12px;">
               ${isOpen ? "合意画面を表示中" : "合意画面を開く"}
             </button>
@@ -1270,6 +1389,7 @@
 
       if (error || !match) return alert("合意画面を開けませんでした");
       activeMatch = match;
+      await markMatchSeen(match);
       chatBox.classList.remove("hidden");
       await loadMatches();
 
@@ -1741,6 +1861,9 @@
         `;
       }).join("") || `<div class="chat-empty">メッセージはまだありません</div>`;
       chatLog.scrollTop = chatLog.scrollHeight;
+      if (activeMatch && activeMatch.id === matchId && canChat(activeMatch)) {
+        markMatchSeen(activeMatch);
+      }
     }
 
     function subscribeMessages(matchId) {
@@ -2042,6 +2165,11 @@
     document.getElementById("chat-input").onkeydown = (e) => { if (e.key === "Enter") sendMessage(); };
     document.getElementById("btn-reload-posts").onclick = loadPosts;
     document.getElementById("btn-reload-matches").onclick = loadMatches;
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && currentUser) refreshBadges();
+    });
+    window.addEventListener("focus", () => { if (currentUser) refreshBadges(); });
 
     await refreshSession();
     await loadPosts();
