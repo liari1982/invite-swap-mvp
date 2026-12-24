@@ -168,6 +168,23 @@
       border-color: #ffa8a8;
       color: #c92a2a;
     }
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      width: auto;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      background: #f1f3f5;
+      color: var(--ink);
+    }
+    .filter-btn.active {
+      background: var(--brand-soft);
+      border-color: #f3c2c7;
+      color: var(--brand);
+    }
     .item {
       border: 1px solid var(--line);
       border-radius: 6px;
@@ -221,7 +238,8 @@
   <nav>
     <div class="nav-inner">
       <button class="nav-btn active" data-tab="board" type="button">募集一覧</button>
-      <button class="nav-btn" data-tab="post" type="button">募集を出す</button>
+      <button class="nav-btn" data-tab="offer" type="button">招待する</button>
+      <button class="nav-btn" data-tab="join" type="button">招待に参加する</button>
       <button class="nav-btn hidden" data-tab="account" id="nav-account" type="button">アカウント</button>
     </div>
   </nav>
@@ -252,47 +270,82 @@
       <div class="panel">
         <div class="panel-head">
           <h2 class="panel-title">ワンマン招待交換一覧</h2>
-          <button class="secondary" id="btn-reload-posts" type="button" style="width:auto; padding:6px 12px;">更新</button>
+          <div class="filter-row">
+            <button class="filter-btn active" data-filter="all" type="button">すべて</button>
+            <button class="filter-btn" data-filter="offer" type="button">招待する</button>
+            <button class="filter-btn" data-filter="join" type="button">招待に参加する</button>
+            <button class="secondary" id="btn-reload-posts" type="button" style="width:auto; padding:5px 10px; font-size:12.5px;">更新</button>
+          </div>
         </div>
         <div id="posts-list" class="muted">読み込み中...</div>
       </div>
     </section>
 
-    <section id="tab-post" class="hidden">
-      <div class="panel" id="post-box">
+    <section id="tab-offer" class="hidden">
+      <div class="panel">
         <div class="panel-head">
-          <h2 class="panel-title">募集を出す</h2>
+          <h2 class="panel-title">招待する（枠を出す）</h2>
         </div>
-        <label>出す側（Aグループ・招待枠）</label>
+        <label>出す側（自分が招待できるグループ・枠）</label>
         <input id="offer_group" placeholder="例：〇〇グループ ワンマン招待枠" />
-        <label>求める側（Bグループ・交換先）</label>
+        <label>求める側（交換・参加したいグループ）</label>
         <input id="want_group" placeholder="例：△△グループ ワンマン / 同日相談" />
         <div class="row">
           <div>
             <label>開催日</label>
-            <input id="event_date" type="date" />
+            <input id="offer_date" type="date" />
           </div>
           <div>
             <label>会場</label>
-            <input id="venue" placeholder="例：Spotify O-WEST" />
-          </div>
-          <div>
-            <label>定員（枠数）</label>
-            <input id="capacity" type="number" min="1" max="50" value="1" />
+            <input id="offer_venue" placeholder="例：Spotify O-WEST" />
           </div>
         </div>
         <label>招待特典</label>
-        <input id="benefit_summary" placeholder="例：写メ券 / 囲み" />
+        <input id="offer_benefit" placeholder="例：写メ券 / 囲み" />
         <label>チケット代</label>
-        <select id="ticket_policy">
+        <select id="offer_policy">
           <option value="negotiable">要相談</option>
           <option value="self_pay">自己負担</option>
           <option value="host_pay">招待側負担</option>
         </select>
         <div style="margin-top:12px;">
-          <button class="primary" id="btn-post" type="button">投稿する</button>
+          <button class="primary" id="btn-post-offer" type="button">招待募集を投稿する</button>
         </div>
-        <div class="muted" id="post-status" style="margin-top:8px;"></div>
+        <div class="muted" id="offer-status" style="margin-top:8px;"></div>
+      </div>
+    </section>
+
+    <section id="tab-join" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">招待に参加する（枠を求める）</h2>
+        </div>
+        <label>参加したいグループ・ワンマン</label>
+        <input id="join_want_group" placeholder="例：△△グループ ワンマン招待に参加したい" />
+        <label>出せる側（お返し・相談できる枠があれば）</label>
+        <input id="join_offer_group" placeholder="例：相談 / 〇〇グループ枠あり" />
+        <div class="row">
+          <div>
+            <label>開催日</label>
+            <input id="join_date" type="date" />
+          </div>
+          <div>
+            <label>会場</label>
+            <input id="join_venue" placeholder="例：Spotify O-WEST" />
+          </div>
+        </div>
+        <label>希望・メモ</label>
+        <input id="join_benefit" placeholder="例：新規入場可 / 集合時間相談可" />
+        <label>チケット代</label>
+        <select id="join_policy">
+          <option value="negotiable">要相談</option>
+          <option value="self_pay">自己負担</option>
+          <option value="host_pay">招待側負担</option>
+        </select>
+        <div style="margin-top:12px;">
+          <button class="primary" id="btn-post-join" type="button">参加希望を投稿する</button>
+        </div>
+        <div class="muted" id="join-status" style="margin-top:8px;"></div>
       </div>
     </section>
 
@@ -330,6 +383,7 @@
     );
 
     let currentUser = null;
+    let currentFilter = "all";
     const userMap = new Map();
 
     const authBox = document.getElementById("auth-box");
@@ -346,6 +400,8 @@
       host_pay: "チケ代：招待側負担"
     };
 
+    const JOIN_PREFIX = "[参加希望] ";
+
     function esc(str) {
       return String(str ?? "")
         .replaceAll("&", "&amp;")
@@ -353,10 +409,17 @@
         .replaceAll(">", "&gt;");
     }
 
+    function detectKind(post) {
+      const offer = String(post.offer_group || "");
+      return offer.startsWith(JOIN_PREFIX) ? "join" : "offer";
+    }
+
     function switchTab(tab) {
-      const target = (tab === "account" && !currentUser) ? "board" : tab;
+      const protectedTabs = new Set(["offer", "join", "account"]);
+      const target = (protectedTabs.has(tab) && !currentUser) ? "board" : tab;
       document.getElementById("tab-board").classList.toggle("hidden", target !== "board");
-      document.getElementById("tab-post").classList.toggle("hidden", target !== "post");
+      document.getElementById("tab-offer").classList.toggle("hidden", target !== "offer");
+      document.getElementById("tab-join").classList.toggle("hidden", target !== "join");
       document.getElementById("tab-account").classList.toggle("hidden", target !== "account");
       document.querySelectorAll(".nav-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.tab === target);
@@ -366,11 +429,21 @@
     document.querySelectorAll(".nav-btn").forEach(btn => {
       btn.onclick = () => {
         const tab = btn.dataset.tab;
-        if ((tab === "post" || tab === "account") && !currentUser) {
+        if ((tab === "offer" || tab === "join" || tab === "account") && !currentUser) {
           alert("先にログインしてください");
           return;
         }
         switchTab(tab);
+      };
+    });
+
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.onclick = () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll(".filter-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.filter === currentFilter);
+        });
+        loadPosts();
       };
     });
 
@@ -440,34 +513,46 @@
         postsList.textContent = "読み込みエラー: " + error.message;
         return;
       }
-      if (!posts || posts.length === 0) {
-        postsList.textContent = "まだ募集はありません。";
+
+      const filtered = (posts || []).filter(p => {
+        if (currentFilter === "all") return true;
+        return detectKind(p) === currentFilter;
+      });
+
+      if (filtered.length === 0) {
+        postsList.textContent = "該当する募集はありません。";
         return;
       }
 
-      await fetchUsersMap(posts.map(p => p.author_id));
+      await fetchUsersMap(filtered.map(p => p.author_id));
 
-      postsList.innerHTML = posts.map(p => {
+      postsList.innerHTML = filtered.map(p => {
+        const kind = detectKind(p);
         const author = userMap.get(p.author_id);
         const count = author?.completed_count ?? 0;
         const handleText = author?.x_handle ? ` @${esc(author.x_handle)}` : "";
         const isOwner = currentUser && currentUser.id === p.author_id;
-        const ownerBadge = isOwner
-          ? `<span class="badge">自分の募集</span>`
-          : `<span class="badge brand">交換実績 ${count}</span>`;
-        const capText = p.capacity ? `定員 ${esc(p.capacity)}名` : "定員 1名";
+        const kindBadge = kind === "join"
+          ? `<span class="badge">招待に参加する</span>`
+          : `<span class="badge brand">招待する</span>`;
+        const ownerBadge = isOwner ? `<span class="badge">自分の募集</span>` : "";
         const deleteBtnHtml = isOwner
           ? `<div style="margin-top:8px;"><button class="danger" type="button" data-delete-post="${p.id}" style="width:auto; padding:5px 12px; font-size:12.5px;">削除</button></div>`
           : "";
+
+        const cleanOffer = String(p.offer_group || "").replace(JOIN_PREFIX, "");
+        const titleText = kind === "join"
+          ? `${esc(p.want_group)}（お返し：${esc(cleanOffer || "相談")}）`
+          : `${esc(cleanOffer)} ⇄ ${esc(p.want_group)}`;
 
         return `
           <div class="item">
             <div class="item-top">
               <span>${esc(author?.display_name || "ユーザー")}${handleText}</span>
-              <span><span class="badge">${capText}</span> ${ownerBadge}</span>
+              <span>${kindBadge} ${ownerBadge} <span class="badge brand">実績 ${count}</span></span>
             </div>
-            <div class="swap-text">${esc(p.offer_group)} ⇄ ${esc(p.want_group)}</div>
-            <div class="meta">${esc(p.event_date)} / ${esc(p.venue)} / 特典: ${esc(p.benefit_summary)} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
+            <div class="swap-text">${titleText}</div>
+            <div class="meta">${esc(p.event_date)} / ${esc(p.venue)} / 特典・メモ: ${esc(p.benefit_summary)} / ${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</div>
             ${deleteBtnHtml}
           </div>
         `;
@@ -518,28 +603,55 @@
       await loadPosts();
     };
 
-    document.getElementById("btn-post").onclick = async () => {
+    document.getElementById("btn-post-offer").onclick = async () => {
       if (!currentUser) return alert("ログインしてください");
-      const postStatus = document.getElementById("post-status");
-      postStatus.textContent = "投稿中...";
+      const statusEl = document.getElementById("offer-status");
+      statusEl.textContent = "投稿中...";
 
-      const capacity = Math.max(1, parseInt(document.getElementById("capacity").value, 10) || 1);
       const payload = {
         author_id: currentUser.id,
         offer_group: document.getElementById("offer_group").value,
         want_group: document.getElementById("want_group").value,
-        event_date: document.getElementById("event_date").value,
-        venue: document.getElementById("venue").value,
-        capacity,
-        benefit_summary: document.getElementById("benefit_summary").value,
-        ticket_policy: document.getElementById("ticket_policy").value,
+        event_date: document.getElementById("offer_date").value,
+        venue: document.getElementById("offer_venue").value,
+        benefit_summary: document.getElementById("offer_benefit").value,
+        ticket_policy: document.getElementById("offer_policy").value,
       };
       const { error } = await supabase.from("posts").insert(payload);
       if (error) {
-        postStatus.textContent = "投稿エラー: " + error.message;
+        statusEl.textContent = "投稿エラー: " + error.message;
         return;
       }
-      postStatus.textContent = "";
+      statusEl.textContent = "";
+      currentFilter = "offer";
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === "offer"));
+      await loadPosts();
+      switchTab("board");
+    };
+
+    document.getElementById("btn-post-join").onclick = async () => {
+      if (!currentUser) return alert("ログインしてください");
+      const statusEl = document.getElementById("join-status");
+      statusEl.textContent = "投稿中...";
+
+      const rawOffer = document.getElementById("join_offer_group").value.trim();
+      const payload = {
+        author_id: currentUser.id,
+        offer_group: JOIN_PREFIX + (rawOffer || "相談"),
+        want_group: document.getElementById("join_want_group").value,
+        event_date: document.getElementById("join_date").value,
+        venue: document.getElementById("join_venue").value,
+        benefit_summary: document.getElementById("join_benefit").value,
+        ticket_policy: document.getElementById("join_policy").value,
+      };
+      const { error } = await supabase.from("posts").insert(payload);
+      if (error) {
+        statusEl.textContent = "投稿エラー: " + error.message;
+        return;
+      }
+      statusEl.textContent = "";
+      currentFilter = "join";
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === "join"));
       await loadPosts();
       switchTab("board");
     };
