@@ -87,6 +87,19 @@
       color: var(--ink);
       font-weight: 700;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .header-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
     }
     main {
       max-width: 980px;
@@ -273,12 +286,27 @@
       border-top: 3px solid transparent;
       border-radius: 0;
       background: transparent;
-      padding: 9px 4px 10px;
-      font-size: 12px;
+      padding: 7px 4px 8px;
+      font-size: 11.5px;
       font-weight: 700;
       color: var(--muted);
-      line-height: 1.25;
+      line-height: 1.2;
       white-space: nowrap;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+    .nav-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
     }
     .nav-btn.active { color: var(--brand); border-top-color: var(--brand); background: var(--brand-soft); }
   </style>
@@ -290,7 +318,13 @@
       <div class="status-group">
         <span class="badge brand" id="my-count-badge">実績 0</span>
         <span class="badge" id="auth-badge">未ログイン</span>
-        <button class="header-btn" id="btn-header-account" type="button">アカウント</button>
+        <button class="header-btn" id="btn-header-account" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 20a8 8 0 0 1 16 0" />
+          </svg>
+          <span>アカウント</span>
+        </button>
       </div>
     </div>
   </header>
@@ -461,10 +495,34 @@
 
   <nav class="bottom-nav" aria-label="メインナビゲーション">
     <div class="bottom-nav-inner">
-      <button class="nav-btn active" data-tab="board" type="button">募集一覧</button>
-      <button class="nav-btn" data-tab="post" type="button">募集を出す</button>
-      <button class="nav-btn" data-tab="matches" type="button">マッチ</button>
-      <button class="nav-btn" data-tab="account" type="button">アカウント</button>
+      <button class="nav-btn active" data-tab="board" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="4" rx="1" />
+          <rect x="3" y="10" width="18" height="4" rx="1" />
+          <rect x="3" y="16" width="18" height="4" rx="1" />
+        </svg>
+        <span>募集一覧</span>
+      </button>
+      <button class="nav-btn" data-tab="post" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v8M8 12h8" />
+        </svg>
+        <span>募集を出す</span>
+      </button>
+      <button class="nav-btn" data-tab="matches" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span>マッチ</span>
+      </button>
+      <button class="nav-btn" data-tab="account" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20a8 8 0 0 1 16 0" />
+        </svg>
+        <span>アカウント</span>
+      </button>
     </div>
   </nav>
 
