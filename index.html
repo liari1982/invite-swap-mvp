@@ -55,7 +55,10 @@
     textarea{resize:vertical;min-height:80px}
     .row{display:flex;gap:10px;flex-wrap:wrap}
     .row>*{flex:1 1 160px;min-width:0}
-    input[type="date"]{min-width:0;max-width:100%}
+    input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;height:49px;line-height:1.4}
+    input[type="date"]::-webkit-date-and-time-value{text-align:left}
+    input[type="date"]::-webkit-datetime-edit{padding:0}
+    @media(max-width:560px){.row-date-venue{flex-direction:column}.row-date-venue>*{flex:none;width:100%}}
     button{font-weight:800;cursor:pointer;font-size:15px}
     button:disabled{opacity:.5;cursor:not-allowed}
     button.primary{background:var(--grad);border:none;color:#fff;box-shadow:0 8px 18px rgba(166,61,64,.32)}
@@ -211,7 +214,7 @@
         </div>
         <label>出す側（Aグループ・招待枠）</label>
         <input id="offer_group" placeholder="例：〇〇グループ ワンマン招待枠" />
-        <div class="row">
+        <div class="row row-date-venue">
           <div>
             <label>開催日</label>
             <input id="event_date" type="date" />
@@ -623,7 +626,7 @@
             <div class="edit-box hidden" data-edit-box="${p.id}">
               <label>出す側</label>
               <input data-field="offer_group" value="${esc(p.offer_group)}" />
-              <div class="row">
+              <div class="row row-date-venue">
                 <div><label>開催日</label><input type="date" data-field="event_date" value="${esc(p.event_date)}" /></div>
                 <div><label>会場</label><input data-field="venue" value="${esc(p.venue)}" /></div>
               </div>
