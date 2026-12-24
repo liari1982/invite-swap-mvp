@@ -431,6 +431,33 @@
     .agree-card-actions .primary{flex:1;padding:12px;font-size:15px}
     .agree-card-actions .secondary{width:auto;padding:12px 16px}
     .agree-card-actions button:disabled{opacity:.55}
+    /* 招待するライブ: まずライブ名だけ並べ、タップで中身（合意カード・合意一覧・
+       一斉メッセージ・一括評価）を開くアコーディオン */
+    .host-live{border-bottom:1px solid var(--line)}
+    .host-live-head{display:flex;align-items:center;gap:10px;padding:12px 2px;cursor:pointer;min-height:64px}
+    .host-live-head:active{background:#fdf6f4}
+    .host-live-head.needs-action{box-shadow:inset 3px 0 0 var(--red);padding-left:9px}
+    .host-live-head .match-chevron{transition:transform .15s}
+    .host-live.open>.host-live-head{background:#fdf6f4}
+    .host-live.open>.host-live-head .match-chevron{transform:rotate(90deg)}
+    .host-live-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+    .host-count{font-size:11px;font-weight:900;padding:2px 7px;border:1px solid var(--line);color:var(--muted);background:#fff;white-space:nowrap}
+    .host-count.action{background:var(--red);border-color:var(--red);color:#fff}
+    .host-count.agreed{background:#fdf3f2;border-color:#e3c8c4;color:#8c2f36}
+    .host-count.unread{background:var(--red);border-color:var(--red);color:#fff}
+    .host-live-body{padding:2px 2px 16px 12px;border-left:3px solid #f3e3e0;margin:0 0 6px 4px}
+    .host-sec-head{display:flex;align-items:baseline;gap:8px;padding:14px 0 4px;font-size:13.5px;font-weight:900}
+    .host-sec-head .count{font-size:12px;font-weight:700;color:var(--muted)}
+    .host-sec-head.need{color:var(--red-deep)}
+    .host-live-empty{padding:12px 0 4px;font-size:13.5px;color:var(--muted);line-height:1.7}
+    .host-tool-note{font-size:12.5px;color:var(--muted);line-height:1.6;margin:2px 0 4px}
+    .host-live-body .agree-cards{margin:0}
+    .host-live-body .match-tool-card{border-bottom:none;padding:6px 0 2px}
+    details.host-past{margin-top:6px}
+    details.host-past>summary{display:flex;align-items:baseline;gap:8px;padding:14px 0 6px;border-bottom:2px solid #d8d0cb;font-size:13.5px;font-weight:900;color:var(--muted);cursor:pointer;list-style:none}
+    details.host-past>summary::-webkit-details-marker{display:none}
+    details.host-past>summary .count{font-size:12px;font-weight:700}
+    details.host-past>summary .toggle{margin-left:auto;font-size:12px;font-weight:800;color:var(--red-deep)}
     /* 成立ポップアップ */
     .established-backdrop{position:fixed;inset:0;z-index:60;background:rgba(40,25,25,.45);display:flex;align-items:center;justify-content:center;padding:20px}
     .established-backdrop.hidden{display:none}
@@ -608,24 +635,7 @@
           <button type="button" role="tab" data-match-role="host" aria-selected="true">招待するライブ<span class="role-tab-badge hidden" id="match-role-badge-host"></span></button>
           <button type="button" role="tab" data-match-role="guest" aria-selected="false">招待されるライブ<span class="role-tab-badge hidden" id="match-role-badge-guest"></span></button>
         </div>
-        <div id="agree-cards"></div>
         <div id="matches-list" class="muted">ログインすると表示されます</div>
-      </div>
-
-      <div class="panel hidden" id="broadcast-box">
-        <div class="panel-head">
-          <h2 class="panel-title">一斉メッセージ</h2>
-        </div>
-        <p class="muted" style="margin:0 0 4px;">同じ募集で合意済みの参加者全員に、同じメッセージを送れます（親番号の共有などに）。</p>
-        <div id="broadcast-list"></div>
-      </div>
-
-      <div class="panel hidden" id="bulk-review-box">
-        <div class="panel-head">
-          <h2 class="panel-title">一括評価</h2>
-        </div>
-        <p class="muted" style="margin:0 0 4px;">同じ募集で合意済みで、まだ評価していない参加者全員に、同じ評価をまとめて付けられます。</p>
-        <div id="bulk-review-list"></div>
       </div>
 
       <div class="panel hidden" id="chat-box">
@@ -788,6 +798,13 @@
     let matchRoleTab = null;
     let matchRoleUserId = null;
     let matchListState = null; // loadMatches が作った行データ（切り替え時の再描画用）
+    // 「招待するライブ」で開いているライブ（募集ID）。1つだけ開くアコーディオンで、
+    // 再描画・合意後も開いた状態を保つ。初期表示ではどれも開かない。
+    let openHostPostId = null;
+    // 一斉メッセージの入力中文面と一括評価のチェック状態は、ライブを閉じたり
+    // タブを切り替えたりして再描画されても消えないよう端末内に退避する。
+    const broadcastDrafts = new Map();
+    const bulkCheckedState = new Map();
     function savedMatchRole() {
       try {
         const v = localStorage.getItem(`wakuchen-match-role-${currentUser?.id || "anon"}`);
@@ -804,8 +821,6 @@
     function setMatchRole(role) {
       rememberMatchRole(role);
       renderMatchList();
-      renderBroadcast();
-      renderBulkReview();
     }
     let allPosts = [];
     let allMatches = [];
@@ -1094,7 +1109,6 @@
         authBox.classList.remove("hidden");
         authBadge.textContent = "未ログイン";
         chatBox.classList.add("hidden");
-        document.getElementById("agree-cards").innerHTML = "";
         matchesList.textContent = "ログインすると表示されます";
         renderAccountUI(null, null);
         unsubscribeChat();
@@ -1105,6 +1119,9 @@
         matchRoleTab = null;
         matchRoleUserId = null;
         matchListState = null;
+        openHostPostId = null;
+        broadcastDrafts.clear();
+        bulkCheckedState.clear();
         renderNavBadge();
         switchTab("board");
       }
@@ -1820,6 +1837,46 @@
       }
       return groups;
     }
+    // 「招待するライブ」のライブごとの件数。entries はそのライブへの
+    // マッチ1件ずつ（合意待ち・合意済み・キャンセル済み等）。
+    function hostLiveCounts(entries) {
+      return {
+        total: entries.length,
+        waiting: entries.filter(e => e.needsAgree).length,
+        agreed: entries.filter(e => e.group === "agreed").length,
+        ended: entries.filter(e => e.group === "ended").length,
+        cancelWaiting: entries.filter(e => e.cancelWaiting).length,
+        unread: entries.reduce((sum, e) => sum + (e.unread || 0), 0),
+      };
+    }
+    // 自分の募集（申請がまだ無いものも含む）と、募集情報が取れないマッチの
+    // フォールバックをライブ単位にまとめる。今後のライブは日程が近い順、
+    // 過ぎたライブは新しい順に分ける。
+    function buildHostLives(ownPosts, entries, todayTime) {
+      const byPostId = new Map();
+      for (const post of ownPosts || []) {
+        if (post?.id) byPostId.set(post.id, { postId: post.id, post, entries: [] });
+      }
+      for (const entry of entries || []) {
+        if (!byPostId.has(entry.postId)) {
+          byPostId.set(entry.postId, { postId: entry.postId, post: entry.post || null, entries: [] });
+        }
+        byPostId.get(entry.postId).entries.push(entry);
+      }
+      const lives = [...byPostId.values()].map(live => {
+        const dateTime = live.post?.event_date
+          ? new Date(live.post.event_date + "T00:00:00").getTime() : null;
+        const isPast = dateTime !== null
+          ? dateTime < todayTime
+          : (live.entries.length > 0 && live.entries.every(e => e.group === "ended"));
+        return { ...live, counts: hostLiveCounts(live.entries),
+          sortDate: dateTime ?? (isPast ? 0 : Number.MAX_SAFE_INTEGER), isPast };
+      });
+      return {
+        upcoming: lives.filter(l => !l.isPast).sort((a, b) => a.sortDate - b.sortDate),
+        past: lives.filter(l => l.isPast).sort((a, b) => b.sortDate - a.sortDate),
+      };
+    }
     function activeMatchIds() {
       return [activeMatch?.id, activePairMatch?.id].filter(Boolean);
     }
@@ -1840,6 +1897,9 @@
         matchRoleUserId = currentUser.id;
         matchRoleTab = null;
         matchListState = null;
+        openHostPostId = null;
+        broadcastDrafts.clear();
+        bulkCheckedState.clear();
       }
       const { data: matches, error } = await supabase
         .from("matches")
@@ -1854,21 +1914,19 @@
       // 取り消し済みの申請は、申請者・募集主どちらの一覧にも出さない
       allMatches = (matches || []).filter(m => !isWithdrawn(m));
       await ensureMatchPosts(allMatches);
-      if (allMatches.length === 0) {
-        await refreshBadges();
-        renderBroadcast();
-        renderBulkReview();
-        matchListState = { waitingRows: [], agreedRows: [], endedRows: [], agreeCards: [] };
-        decideInitialMatchRole(0);
-        renderMatchList();
-        return;
+      // 「招待するライブ」は申請がまだ無い自分の募集もライブ一覧に出すため、
+      // 自分の募集を全部取る。取得できなければ手元の募集情報で代用する。
+      let ownPosts = [];
+      {
+        const { data: mine } = await supabase
+          .from("posts").select("*").eq("author_id", currentUser.id);
+        ownPosts = mine || [...postMap.values()].filter(p => p.author_id === currentUser.id);
+        ownPosts.forEach(post => postMap.set(post.id, post));
       }
 
       const partnerIds = allMatches.map(m => m.host_id === currentUser.id ? m.guest_id : m.host_id);
       await fetchUsersMap([currentUser.id, ...partnerIds]);
       await refreshBadges();
-      renderBroadcast();
-      renderBulkReview();
 
       // 状態でグループ分けし、1件をコンパクトな行で並べる。
       // 合意待ち（自分が合意すべきものは赤バッジ＋左線で目立たせる）→
@@ -1891,6 +1949,7 @@
       // - キャンセル済み・終了: 成立していた交換は両ライブ2行、成立前のキャンセルは申請1件。
       // 未読バッジは同じ会話で二重に出ないよう、ペアのうち日程が早い行にだけ付ける。
       const agreeCards = [];
+      const hostEntries = [];
       const rows = matchGroups(allMatches).flatMap(({ primary: m, pair }) => {
         const partnerId = m.host_id === currentUser.id ? m.guest_id : m.host_id;
         const partner = userMap.get(partnerId);
@@ -1939,6 +1998,39 @@
         else statusHtml = `<span class="match-status done">${esc(statusLabel[st] || st)}</span>`;
 
         const partnerLine = `相手 ${esc(publicName(partner, "相手"))}${handleTextOf(partner)}・実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}`;
+
+        // 「招待するライブ」側のライブ単位表示用。自分が募集主のマッチだけを
+        // そのライブの合意一覧に入れる。交換で自分が申請した場合は、成立後に
+        // できる逆向きマッチ（自分が募集主）が自分のライブ側に入る。
+        // 成立前の自分の申請は招待される側だけに出し、ここには入れない。
+        const hostMatch = [m, pair].find(x => x && x.host_id === currentUser.id) || null;
+        if (hostMatch) {
+          const partnerLivePost = hostMatch === m ? exchangePost : post;
+          const exchangeNote = !isExchange ? ""
+            : partnerLivePost
+              ? `⇄ ${esc(postDateText(partnerLivePost))} ${esc(partnerLivePost.offer_group || "ライブ招待")}と交換`
+              : "⇄ 交換（相手の募集情報は合意画面で確認できます）";
+          hostEntries.push({
+            postId: hostMatch.post_id,
+            post: postMap.get(hostMatch.post_id) || null,
+            group, needsAgree, cancelWaiting, unread, isNew,
+            html: `
+          <div class="match-row${needsAction ? " needs-action" : ""}${isOpen ? " is-open" : ""}${ended ? " ended" : ""}"
+               data-open-match="${m.id}" role="button" tabindex="0"
+               aria-label="${esc(publicName(partner, "相手"))}さんとの合意画面を開く">
+            <div class="match-main">
+              <div class="match-title">${esc(publicName(partner, "相手"))}${handleTextOf(partner)}</div>
+              <div class="match-sub">実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}${exchangeNote ? `・${exchangeNote}` : ""}</div>
+            </div>
+            <div class="match-side">
+              ${statusHtml}
+              ${isNew ? `<span class="item-badge">新しい申込</span>` : ""}
+              ${unread ? `<span class="item-badge">未読 ${unread > 99 ? "99+" : unread}</span>` : ""}
+              <span class="match-chevron" aria-hidden="true">›</span>
+            </div>
+          </div>`,
+          });
+        }
 
         // ライブ1件分の行。datePostが左の日程欄、mainHtmlが本文。
         // side は切り替えタブのどちらに出すか（host=招待するライブ / guest=招待されるライブ）。
@@ -2044,7 +2136,8 @@
         .sort((a, b) => b.sortDate - a.sortDate);
       const sortedCards = agreeCards.slice().sort((a, b) =>
         String(b.m.created_at || "").localeCompare(String(a.m.created_at || "")));
-      matchListState = { waitingRows, agreedRows, endedRows, agreeCards: sortedCards };
+      matchListState = { waitingRows, agreedRows, endedRows, agreeCards: sortedCards,
+        hostLives: buildHostLives(ownPosts, hostEntries, today.getTime()) };
       decideInitialMatchRole(sortedCards.length);
       renderMatchList();
     }
@@ -2081,31 +2174,17 @@
           .filter(Boolean).join("・");
       }
 
-      // 一斉メッセージ・一括評価は「招待するライブ」タブだけ
-      for (const id of ["broadcast-box", "bulk-review-box"]) {
-        const box = document.getElementById(id);
-        box.classList.toggle("hidden", role !== "host" || box.dataset.hasContent !== "1");
-      }
+      if (!state) return;
 
-      const agreeCardsEl = document.getElementById("agree-cards");
-      if (!state) { agreeCardsEl.innerHTML = ""; return; }
-
-      // 合意カード: 自分が募集主で合意すべき申請を「招待するライブ」タブの
-      // 上部に出し、その場で合意できる。複数件は新しい申請から順に全部並べ、
-      // 処理した分は再描画で消える。
-      const sortedCards = role === "host" ? state.agreeCards : [];
-      agreeCardsEl.innerHTML = sortedCards.length ? `
-        <div class="agree-cards">
-          <div class="agree-cards-head">合意してください${sortedCards.length > 1 ? `<span class="count">${sortedCards.length}件の申請</span>` : ""}</div>
-          ${sortedCards.map(({ m, partner, post, exchangePost, isExchange, ratingText, isNew }) => `
+      // 合意カード: そのライブへの合意すべき申請。ライブの中に出すので、
+      // 自分のライブ名は繰り返さず、相手と（交換なら）提示ライブを見せる。
+      const agreeCardHtml = ({ m, partner, exchangePost, isExchange, ratingText, isNew }) => `
           <div class="agree-card">
             <div class="agree-card-top">
               ${isNew ? `<span class="agree-card-kind">新しい申請</span>` : ""}
               <span class="agree-card-kind${isNew ? " plain" : ""}">${isExchange ? "交換申請" : "招待を受ける"}</span>
             </div>
             <div class="agree-card-partner">${esc(publicName(partner, "相手"))}${handleTextOf(partner)} <span class="sub">実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</span></div>
-            <div class="agree-card-live"><span class="live-date">${esc(postDateText(post))}</span> ${esc(post?.offer_group || "ライブ招待")}</div>
-            <div class="agree-card-venue">${esc(post?.venue || "会場未定")}に招待します</div>
             ${isExchange ? (exchangePost ? `
             <div class="agree-card-live"><span class="match-swap-mark">⇄</span><span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
             <div class="agree-card-venue">${esc(exchangePost?.venue || "会場未定")}に招待されます</div>`
@@ -2114,35 +2193,130 @@
               <button class="primary" type="button" data-agree-match="${m.id}">合意する</button>
               <button class="secondary" type="button" data-detail-match="${m.id}">詳細を見る</button>
             </div>
-          </div>`).join("")}
-        </div>` : "";
-      agreeCardsEl.querySelectorAll("[data-agree-match]").forEach(btn => {
-        btn.onclick = () => agreeMatchById(btn.dataset.agreeMatch, btn);
-      });
-      agreeCardsEl.querySelectorAll("[data-detail-match]").forEach(btn => {
-        btn.onclick = () => openMatch(btn.dataset.detailMatch);
-      });
+          </div>`;
 
-      const waitingRows = state.waitingRows.filter(r => r.side === role);
-      const agreedRows = state.agreedRows.filter(r => r.side === role);
-      const endedRows = state.endedRows.filter(r => r.side === role);
-      // 要対応の件数はライブ行数ではなく約束（ペア）単位で数える
-      const needCountOf = (list) => new Set(list.filter(r => r.needsAction).map(r => r.groupKey)).size;
-      const groupHead = (label, list, needCount) => list.length ? `
+      // 「招待するライブ」はまずライブ名だけを並べ、タップしたライブの中身
+      // （合意カード→合意一覧→一斉メッセージ→一括評価→キャンセル済み・終了）
+      // を開く。開くのは1つだけ。再タップで閉じる。
+      const hostLiveHtml = (live) => {
+        const { post, postId, entries, counts } = live;
+        const open = openHostPostId === postId;
+        const d = post?.event_date ? new Date(post.event_date + "T00:00:00") : null;
+        const badges = [
+          counts.waiting ? `<span class="host-count action">合意待ち ${counts.waiting}</span>` : "",
+          counts.cancelWaiting ? `<span class="host-count action" title="キャンセル申請の承認待ち">要対応 ${counts.cancelWaiting}</span>` : "",
+          counts.agreed ? `<span class="host-count agreed">合意済み ${counts.agreed}</span>` : "",
+          counts.unread ? `<span class="host-count unread">未読 ${counts.unread > 99 ? "99+" : counts.unread}</span>` : "",
+          counts.total === 0 ? `<span class="host-count">申請なし</span>` : "",
+          (counts.ended && !counts.waiting && !counts.agreed)
+            ? `<span class="host-count">終了 ${counts.ended}</span>` : "",
+        ].join("");
+        let body = "";
+        if (open) {
+          const cards = state.agreeCards.filter(c => c.m.post_id === postId);
+          const waitingOthers = entries.filter(e => e.group === "waiting" && !e.needsAgree);
+          const agreedEntries = entries.filter(e => e.group === "agreed");
+          const endedEntries = entries.filter(e => e.group === "ended");
+          body = `
+          <div class="host-live-body">
+            ${counts.total === 0 ? `<div class="host-live-empty">まだ申請はありません。</div>` : ""}
+            ${cards.length ? `
+            <div class="agree-cards">
+              <div class="host-sec-head need">合意してください<span class="count">${cards.length}件の申請</span></div>
+              ${cards.map(agreeCardHtml).join("")}
+            </div>` : ""}
+            ${waitingOthers.length ? `
+              <div class="host-sec-head">合意待ち<span class="count">${waitingOthers.length}件</span></div>
+              ${waitingOthers.map(e => e.html).join("")}` : ""}
+            ${agreedEntries.length ? `
+              <div class="host-sec-head">合意一覧<span class="count">${agreedEntries.length}人</span></div>
+              ${agreedEntries.map(e => e.html).join("")}` : ""}
+            <div data-broadcast-slot="${postId}"></div>
+            <div data-bulk-review-slot="${postId}"></div>
+            ${endedEntries.length ? `
+            <details class="match-ended">
+              <summary>キャンセル済み・終了<span class="count">${endedEntries.length}件</span><span class="toggle">表示する</span></summary>
+              ${endedEntries.map(e => e.html).join("")}
+            </details>` : ""}
+          </div>`;
+        }
+        return `
+        <div class="host-live${open ? " open" : ""}">
+          <div class="host-live-head${counts.waiting || counts.cancelWaiting ? " needs-action" : ""}"
+               data-host-live-toggle="${postId}" role="button" tabindex="0" aria-expanded="${open}"
+               aria-label="${esc(post?.offer_group || "ライブ招待")}の中身を${open ? "閉じる" : "開く"}">
+            <div class="match-date">
+              ${d && d.getFullYear() !== new Date().getFullYear() ? `<span class="yr">${d.getFullYear()}</span>` : ""}
+              <span class="md">${esc(postDateText(post))}</span>
+              ${d ? `<span class="dow">${"日月火水木金土"[d.getDay()]}曜</span>` : ""}
+            </div>
+            <div class="match-main">
+              <div class="match-title">${esc(post?.offer_group || "ライブ招待")}</div>
+              <div class="match-sub">${esc(post?.venue || "会場未定")}${post?.capacity ? `・定員 ${esc(post.capacity)}人` : ""}</div>
+              ${badges ? `<div class="host-live-badges">${badges}</div>` : ""}
+            </div>
+            <span class="match-chevron" aria-hidden="true">›</span>
+          </div>
+          ${body}
+        </div>`;
+      };
+
+      let listHtml;
+      if (role === "host") {
+        const { upcoming, past } = state.hostLives || { upcoming: [], past: [] };
+        const pastOpen = past.some(l => l.postId === openHostPostId);
+        listHtml = upcoming.map(hostLiveHtml).join("")
+          + (past.length ? `
+        <details class="host-past"${pastOpen ? " open" : ""}>
+          <summary>終了したライブ<span class="count">${past.length}件</span><span class="toggle">${pastOpen ? "閉じる" : "表示する"}</span></summary>
+          ${past.map(hostLiveHtml).join("")}
+        </details>` : "");
+        if (!listHtml) {
+          listHtml = `<div class="match-empty">招待するライブはまだありません。募集を出すと、ここにライブが並びます。</div>`;
+        }
+      } else {
+        const waitingRows = state.waitingRows.filter(r => r.side === role);
+        const agreedRows = state.agreedRows.filter(r => r.side === role);
+        const endedRows = state.endedRows.filter(r => r.side === role);
+        const needCountOf = (list) => new Set(list.filter(r => r.needsAction).map(r => r.groupKey)).size;
+        const groupHead = (label, list, needCount) => list.length ? `
         <div class="match-group-head">${label}<span class="count">${list.length}件</span>${needCount ? `<span class="need">要対応 ${needCount}件</span>` : ""}</div>
         ${list.map(r => r.html).join("")}` : "";
-
-      const listHtml =
-        groupHead("合意待ち", waitingRows, needCountOf(waitingRows))
-        + groupHead("合意済み", agreedRows, needCountOf(agreedRows))
-        + (endedRows.length ? `
+        listHtml =
+          groupHead("合意待ち", waitingRows, needCountOf(waitingRows))
+          + groupHead("合意済み", agreedRows, needCountOf(agreedRows))
+          + (endedRows.length ? `
         <details class="match-ended">
           <summary>キャンセル済み・終了<span class="count">${endedRows.length}件</span><span class="toggle">表示する</span></summary>
           ${endedRows.map(r => r.html).join("")}
         </details>` : "");
-      matchesList.innerHTML = listHtml || (role === "host"
-        ? `<div class="match-empty">招待するライブはまだありません。募集を出すと、申請がここに届きます。</div>`
-        : `<div class="match-empty">招待されるライブはまだありません。募集一覧から「交換申請」か「招待を受ける」を選んでください。</div>`);
+        if (!listHtml) {
+          listHtml = `<div class="match-empty">招待されるライブはまだありません。募集一覧から「交換申請」か「招待を受ける」を選んでください。</div>`;
+        }
+      }
+      matchesList.innerHTML = listHtml;
+
+      matchesList.querySelectorAll("[data-host-live-toggle]").forEach(head => {
+        const toggle = () => {
+          const postId = head.dataset.hostLiveToggle;
+          openHostPostId = openHostPostId === postId ? null : postId;
+          renderMatchList();
+        };
+        head.onclick = toggle;
+        head.onkeydown = (e) => {
+          if (e.target !== head) return;
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+        };
+      });
+      matchesList.querySelectorAll("[data-agree-match]").forEach(btn => {
+        btn.onclick = () => agreeMatchById(btn.dataset.agreeMatch, btn);
+      });
+      matchesList.querySelectorAll("[data-detail-match]").forEach(btn => {
+        btn.onclick = () => openMatch(btn.dataset.detailMatch);
+      });
+      // 開いているライブの中の一斉メッセージ・一括評価を描く
+      renderBroadcast();
+      renderBulkReview();
 
       matchesList.querySelectorAll("[data-open-match]").forEach(row => {
         row.onclick = () => openMatch(row.dataset.openMatch);
@@ -2160,12 +2334,12 @@
           withdrawApplication(btn.dataset.withdrawMatch);
         };
       });
-      const endedDetails = matchesList.querySelector("details.match-ended");
-      if (endedDetails) {
-        endedDetails.ontoggle = () => {
-          endedDetails.querySelector(".toggle").textContent = endedDetails.open ? "閉じる" : "表示する";
+      matchesList.querySelectorAll("details.match-ended, details.host-past").forEach(details => {
+        details.ontoggle = () => {
+          const toggle = details.querySelector(":scope > summary .toggle");
+          if (toggle) toggle.textContent = details.open ? "閉じる" : "表示する";
         };
-      }
+      });
     }
 
     function unsubscribeChat() {
@@ -2692,33 +2866,21 @@
       return groups;
     }
 
+    // 一斉メッセージは、開いているライブの中（合意一覧の下）に出す。
+    // 閉じているライブ分は描かず、入力中の文面は broadcastDrafts に退避する。
     function renderBroadcast() {
-      const box = document.getElementById("broadcast-box");
-      const list = document.getElementById("broadcast-list");
+      document.querySelectorAll("[data-broadcast-input]").forEach(el =>
+        broadcastDrafts.set(el.dataset.broadcastInput, el.value));
       const groups = broadcastGroups();
-      box.dataset.hasContent = (currentUser && groups.size > 0) ? "1" : "";
-      if (!currentUser || groups.size === 0) {
-        box.classList.add("hidden");
-        list.innerHTML = "";
-        return;
-      }
-      // 入力中の文面が再描画で消えないよう退避する
-      const drafts = new Map();
-      list.querySelectorAll("[data-broadcast-input]").forEach(el => drafts.set(el.dataset.broadcastInput, el.value));
-
-      box.classList.toggle("hidden", effectiveMatchRole() !== "host");
-      list.innerHTML = [...groups.entries()].map(([postId, ms]) => {
-        const post = postMap.get(postId);
-        return `
+      for (const [postId, ms] of groups) {
+        const slot = document.querySelector(`[data-broadcast-slot="${CSS.escape(postId)}"]`);
+        if (!slot) continue;
+        slot.innerHTML = `
+          <div class="host-sec-head">一斉メッセージ<span class="count">合意済み ${ms.length}人</span></div>
+          <div class="host-tool-note">このライブで合意済みの参加者全員に、同じメッセージを送れます（親番号の共有などに）。</div>
           <div class="match-tool-card" data-broadcast-card="${postId}">
-            <div class="match-tool-head">
-              <span class="tool-date">${esc(postDateText(post))}</span>
-              <span class="tool-title">${esc(post?.offer_group || "ライブ招待")}</span>
-              <span class="tool-venue">${esc(post?.venue || "会場未定")}</span>
-              <span class="badge brand">合意済み ${ms.length}人</span>
-            </div>
             <div class="meta">送信先 ${ms.length}人</div>
-            <textarea data-broadcast-input="${postId}" placeholder="例：親番号は〇〇です。集合は17:30に上手扉前でお願いします。">${esc(drafts.get(postId) || "")}</textarea>
+            <textarea data-broadcast-input="${postId}" placeholder="例：親番号は〇〇です。集合は17:30に上手扉前でお願いします。">${esc(broadcastDrafts.get(postId) || "")}</textarea>
             <label class="attach-label">画像を添付<input type="file" accept="image/*" class="hidden" data-broadcast-image="${postId}" /></label>
             <div data-broadcast-preview></div>
             <div style="margin-top:8px;">
@@ -2727,13 +2889,10 @@
             <div class="muted" data-broadcast-status style="margin-top:6px;"></div>
           </div>
         `;
-      }).join("");
-
-      list.querySelectorAll("[data-broadcast-send]").forEach(btn => {
-        btn.onclick = () => sendBroadcast(btn.dataset.broadcastSend, btn.closest("[data-broadcast-card]"));
-      });
-      list.querySelectorAll("[data-broadcast-card]").forEach(card => {
-        const postId = card.dataset.broadcastCard;
+        const card = slot.querySelector("[data-broadcast-card]");
+        card.querySelector("[data-broadcast-input]").oninput = (e) =>
+          broadcastDrafts.set(postId, e.target.value);
+        card.querySelector("[data-broadcast-send]").onclick = () => sendBroadcast(postId, card);
         const preview = card.querySelector("[data-broadcast-preview]");
         const showPreview = () => renderImagePreview(preview, broadcastImageFiles.get(postId), () => {
           broadcastImageFiles.delete(postId);
@@ -2752,7 +2911,7 @@
           e.target.value = "";
           showPreview();
         };
-      });
+      }
     }
 
     async function sendBroadcast(postId, card) {
@@ -2798,9 +2957,12 @@
       }
       btn.disabled = false;
       input.value = "";
+      broadcastDrafts.delete(postId);
       broadcastImageFiles.delete(postId);
       renderBroadcast();
-      status.textContent = `${recipients.length}人に送信しました`;
+      const freshStatus = document.querySelector(
+        `[data-broadcast-slot="${CSS.escape(postId)}"] [data-broadcast-status]`);
+      if (freshStatus) freshStatus.textContent = `${recipients.length}人に送信しました`;
       if (activeMatch && recipients.some(m => activeMatchIds().includes(m.id))) {
         await loadMessages();
       }
@@ -2825,38 +2987,26 @@
       return groups;
     }
 
+    // 一括評価も開いているライブの中（一斉メッセージの下）に出す。
+    // チェック状態は bulkCheckedState に退避し、閉じて開き直しても戻らない。
     function renderBulkReview() {
-      const box = document.getElementById("bulk-review-box");
-      const list = document.getElementById("bulk-review-list");
+      document.querySelectorAll("[data-bulk-target]").forEach(el =>
+        bulkCheckedState.set(el.value, el.checked));
       const groups = bulkReviewGroups();
-      box.dataset.hasContent = (currentUser && groups.size > 0) ? "1" : "";
-      if (!currentUser || groups.size === 0) {
-        box.classList.add("hidden");
-        list.innerHTML = "";
-        return;
-      }
-      // 再描画でチェック状態が戻らないよう退避する（新規の相手は初期チェック済み）
-      const checkedState = new Map();
-      list.querySelectorAll("[data-bulk-target]").forEach(el => checkedState.set(el.value, el.checked));
-
-      box.classList.toggle("hidden", effectiveMatchRole() !== "host");
-      list.innerHTML = [...groups.entries()].map(([postId, ms]) => {
-        const post = postMap.get(postId);
+      for (const [postId, ms] of groups) {
+        const slot = document.querySelector(`[data-bulk-review-slot="${CSS.escape(postId)}"]`);
+        if (!slot) continue;
         const targets = ms.map(m => {
           const partner = userMap.get(m.guest_id);
           const handleText = partner?.x_handle ? ` @${esc(partner.x_handle)}` : "";
-          const checked = checkedState.has(m.id) ? checkedState.get(m.id) : true;
+          const checked = bulkCheckedState.has(m.id) ? bulkCheckedState.get(m.id) : true;
           return `<label><input type="checkbox" data-bulk-target="${postId}" value="${m.id}" ${checked ? "checked" : ""} />${esc(publicName(partner, "相手"))}${handleText}</label>`;
         }).join("");
-        const selectedCount = ms.filter(m => !checkedState.has(m.id) || checkedState.get(m.id)).length;
-        return `
+        const selectedCount = ms.filter(m => !bulkCheckedState.has(m.id) || bulkCheckedState.get(m.id)).length;
+        slot.innerHTML = `
+          <div class="host-sec-head">一括評価<span class="count" data-bulk-count>対象 ${selectedCount}人</span></div>
+          <div class="host-tool-note">このライブで合意済みで、まだ評価していない参加者全員に、同じ評価をまとめて付けられます。</div>
           <div class="match-tool-card" data-bulk-review-card="${postId}">
-            <div class="match-tool-head">
-              <span class="tool-date">${esc(postDateText(post))}</span>
-              <span class="tool-title">${esc(post?.offer_group || "ライブ招待")}</span>
-              <span class="tool-venue">${esc(post?.venue || "会場未定")}</span>
-              <span class="badge brand" data-bulk-count>対象 ${selectedCount}人</span>
-            </div>
             <div class="bulk-review-targets">${targets}</div>
             <div class="meta">チェックを外した人は一括評価の対象から外れます（個別に評価できます）。</div>
             <div class="bulk-review-row">
@@ -2867,20 +3017,20 @@
             <div class="muted" data-bulk-review-status style="margin-top:2px;"></div>
           </div>
         `;
-      }).join("");
-
-      list.querySelectorAll("[data-bulk-review-card]").forEach(card => {
+        const card = slot.querySelector("[data-bulk-review-card]");
         const syncCount = () => {
           const n = card.querySelectorAll("[data-bulk-target]:checked").length;
-          card.querySelector("[data-bulk-count]").textContent = `対象 ${n}人`;
+          slot.querySelector("[data-bulk-count]").textContent = `対象 ${n}人`;
           card.querySelectorAll("[data-bulk-review]").forEach(b => { b.disabled = n === 0; });
         };
-        card.querySelectorAll("[data-bulk-target]").forEach(el => { el.onchange = syncCount; });
+        card.querySelectorAll("[data-bulk-target]").forEach(el => {
+          el.onchange = () => { bulkCheckedState.set(el.value, el.checked); syncCount(); };
+        });
         syncCount();
-      });
-      list.querySelectorAll("[data-bulk-review]").forEach(btn => {
-        btn.onclick = () => submitBulkReview(btn.dataset.bulkReview, btn.dataset.rating, btn.closest("[data-bulk-review-card]"));
-      });
+        card.querySelectorAll("[data-bulk-review]").forEach(btn => {
+          btn.onclick = () => submitBulkReview(postId, btn.dataset.rating, card);
+        });
+      }
     }
 
     async function submitBulkReview(postId, rating, card) {
