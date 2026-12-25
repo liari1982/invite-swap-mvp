@@ -463,7 +463,6 @@
     .cal-btn{width:auto;background:#fff;border:1px solid #d8c9c4;color:var(--red-deep);padding:5px 8px;font-size:11.5px;white-space:nowrap;font-weight:800;cursor:pointer;box-shadow:none}
     .cal-btn:active{background:#fdf3f2}
     .agree-slot .cal-actions{margin:8px 0 2px}
-    .host-live-body>.cal-actions{margin:10px 0 2px}
     /* 成立ポップアップ */
     .established-backdrop{position:fixed;inset:0;z-index:60;background:rgba(40,25,25,.45);display:flex;align-items:center;justify-content:center;padding:20px}
     .established-backdrop.hidden{display:none}
@@ -1030,7 +1029,7 @@
               <button class="cal-btn" type="button" data-cal-ics data-post-id="${post.id}" data-cal-role="${role}" data-partner-id="${partnerId || ""}" aria-label="${label}を標準カレンダーへ保存(iPhone)">標準カレンダーへ保存(iPhone)</button>
             </div>`;
     }
-    // 行全体がタップ対象なので、キャプチャ段階で止めて合意画面を開かせない
+    // 合意画面の各ライブの下だけに出すボタン。念のためキャプチャ段階で止める
     document.addEventListener("click", (e) => {
       const btn = e.target.closest?.("[data-cal-google],[data-cal-ics]");
       if (!btn) return;
@@ -2206,10 +2205,9 @@
           </div>`,
           group, sortDate, needsAction, unread, isNew, showBadges, side, groupKey: m.id,
         });
-        const liveMain = (livePost, role) => `
+        const liveMain = (livePost) => `
               <div class="match-title">${esc(livePost?.offer_group || "ライブ招待")}</div>
-              <div class="match-sub">${esc(livePost?.venue || "会場未定")}・${partnerLine}</div>
-              ${calendarButtonsHtml(livePost, role, partnerId)}`;
+              <div class="match-sub">${esc(livePost?.venue || "会場未定")}・${partnerLine}</div>`;
 
         // 成立した交換（合意済み／終了でペアあり）は両ライブを1行ずつ出す
         if (pair && exchangePost && group !== "waiting") {
@@ -2220,7 +2218,7 @@
           const earliest = Math.min(...lives.map(l => dateOf(l.livePost) ?? Number.MAX_SAFE_INTEGER));
           return lives.map(({ livePost, isHost }) => makeRow({
             datePost: livePost,
-            mainHtml: liveMain(livePost, isHost ? "host" : "guest"),
+            mainHtml: liveMain(livePost),
             sortDate: dateOf(livePost) ?? Number.MAX_SAFE_INTEGER,
             showBadges: (dateOf(livePost) ?? Number.MAX_SAFE_INTEGER) === earliest,
             withdrawId: null,
@@ -2240,9 +2238,7 @@
             datePost: post,
             mainHtml: `
               <div class="match-live-line"><span class="live-date">${esc(postDateText(post))}</span> ${esc(post?.offer_group || "ライブ招待")}</div>
-              ${calendarButtonsHtml(post, iAmHost ? "host" : "guest", partnerId)}
               <div class="match-live-line"><span class="match-swap-mark">⇄</span><span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
-              ${calendarButtonsHtml(exchangePost, iAmHost ? "guest" : "host", partnerId)}
               <div class="match-sub">${venues.length ? esc([...new Set(venues)].join(" / ")) + "・" : ""}${partnerLine}</div>
               <div class="match-sub">${swapNote}</div>`,
             sortDate: dates.length ? Math.min(...dates) : Number.MAX_SAFE_INTEGER,
@@ -2256,8 +2252,7 @@
             datePost: post,
             mainHtml: `
               <div class="match-title">${esc(post?.offer_group || "ライブ招待")}</div>
-              <div class="match-sub">交換：相手の募集情報は合意画面で確認できます・${partnerLine}</div>
-              ${calendarButtonsHtml(post, m.host_id === currentUser.id ? "host" : "guest", partnerId)}`,
+              <div class="match-sub">交換：相手の募集情報は合意画面で確認できます・${partnerLine}</div>`,
             sortDate: dateOf(post) ?? Number.MAX_SAFE_INTEGER,
             showBadges: true,
             withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
@@ -2266,7 +2261,7 @@
         }
         return [makeRow({
           datePost: post,
-          mainHtml: liveMain(post, m.host_id === currentUser.id ? "host" : "guest"),
+          mainHtml: liveMain(post),
           sortDate: dateOf(post) ?? Number.MAX_SAFE_INTEGER,
           showBadges: true,
           withdrawId: (!pair && canWithdrawApplication(m)) ? m.id : null,
@@ -2372,7 +2367,6 @@
           const endedEntries = entries.filter(e => e.group === "ended");
           body = `
           <div class="host-live-body">
-            ${calendarButtonsHtml(post, "host")}
             ${counts.total === 0 ? `<div class="host-live-empty">まだ申請はありません。</div>` : ""}
             ${cards.length ? `
             <div class="agree-cards">
