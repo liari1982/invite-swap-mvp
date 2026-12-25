@@ -1619,11 +1619,14 @@
       if (upError) throw new Error(jpUploadError(upError));
       const { data } = supabase.storage.from("post-images").getPublicUrl(path);
       const oldPath = avatarPathFromUrl(userMap.get(user.id)?.avatar_url, user.id);
-      const { error } = await supabase.from("users")
-        .update({ avatar_url: data.publicUrl }).eq("id", user.id);
-      if (error) {
+      const { data: updated, error } = await supabase.from("users")
+        .update({ avatar_url: data.publicUrl }).eq("id", user.id)
+        .select("id");
+      if (error || !updated?.length) {
         await supabase.storage.from("post-images").remove([path]);
-        throw new Error(/avatar_url/.test(error.message || "")
+        // permission denied は avatar_url への権限（GRANT）不足（017）。
+        // 更新0件はRLSで自分の行に届いていない場合。どちらも設定側の問題。
+        throw new Error(!error || /avatar_url|permission denied/i.test(error.message || "")
           ? "トプ画の準備がまだ完了していません（管理者設定待ちです）"
           : "保存エラー: " + error.message);
       }
@@ -1634,9 +1637,10 @@
     async function removeAvatar() {
       const user = await ensureFreshUser();
       const oldPath = avatarPathFromUrl(userMap.get(user.id)?.avatar_url, user.id);
-      const { error } = await supabase.from("users")
-        .update({ avatar_url: null }).eq("id", user.id);
-      if (error) throw new Error(/avatar_url/.test(error.message || "")
+      const { data: updated, error } = await supabase.from("users")
+        .update({ avatar_url: null }).eq("id", user.id)
+        .select("id");
+      if (error || !updated?.length) throw new Error(!error || /avatar_url|permission denied/i.test(error.message || "")
         ? "トプ画の準備がまだ完了していません（管理者設定待ちです）"
         : "削除エラー: " + error.message);
       if (oldPath) await supabase.storage.from("post-images").remove([oldPath]);
