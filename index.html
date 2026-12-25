@@ -593,6 +593,30 @@
     .nav-btn.active{color:var(--ink);background:transparent;box-shadow:none}
     .nav-btn.active::before{content:"";position:absolute;top:5px;left:50%;transform:translateX(-50%);
       width:4px;height:4px;border-radius:50%;background:var(--red)}
+    /* 上のタブは四角の囲い（カテゴリ・マッチ切り替え共通） */
+    .category-nav{border-bottom:none}
+    .filter-chips{gap:8px;padding:12px 16px 2px;flex-wrap:wrap;overflow:visible}
+    .filter-chips button{border:1px solid #d8d0cb;border-radius:3px;padding:8px 12px;
+      background:#fff;color:var(--muted);font-weight:700;position:static}
+    .filter-chips button.active{border-color:var(--red);background:#fdf3f2;
+      color:var(--red-deep);font-weight:800;box-shadow:none}
+    .filter-chips button.active::after{display:none}
+    .filter-chips button.active .cat-count{color:var(--red)}
+    .match-role-tabs{border-bottom:none;gap:8px}
+    .match-role-tabs button{border:1px solid #d8d0cb;border-radius:3px;background:#fff;
+      padding:10px 4px;color:var(--muted)}
+    .match-role-tabs button.active{border-color:var(--red);background:#fdf3f2;
+      color:var(--red-deep);font-weight:800;box-shadow:none}
+    /* トプ画（未設定は頭文字アバターのまま） */
+    .host-avatar,.partner-avatar,.acc-avatar{position:relative;overflow:hidden}
+    .avatar-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+    .partner-avatar{width:22px;height:22px;border-radius:50%;background:#f3e3e0;color:var(--red-deep);
+      font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;
+      flex:none;vertical-align:-6px;margin-right:6px}
+    .acc-avatar-edit{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+    .acc-avatar-btns{display:flex;gap:6px}
+    .acc-avatar-btns button{width:auto;padding:4px 8px;font-size:11.5px;font-weight:700}
+    .chat-title-wrap{display:flex;align-items:center;gap:8px;min-width:0}
     @media(max-width:560px){
       .header-inner{padding:7px 16px;gap:8px}
       .logo-text{font-size:18px}
@@ -771,7 +795,7 @@
 
       <div class="panel hidden" id="chat-box">
         <div class="panel-head">
-          <h2 class="panel-title" id="chat-title">合意画面＆メッセージ</h2>
+          <div class="chat-title-wrap"><span id="chat-avatar"></span><h2 class="panel-title" id="chat-title">合意画面＆メッセージ</h2></div>
           <span style="display:inline-flex; align-items:center; gap:8px;">
             <span class="badge status-negotiating" id="chat-status-badge">交渉中</span>
             <button class="secondary" id="btn-close-match" type="button" style="width:auto; padding:6px 12px;">閉じる</button>
@@ -828,7 +852,14 @@
           <h2 class="panel-title">アカウント</h2>
         </div>
         <div class="acc-profile">
-          <div class="acc-avatar" id="acc-avatar" aria-hidden="true">枠</div>
+          <div class="acc-avatar-edit">
+            <div class="acc-avatar" id="acc-avatar" aria-hidden="true">枠</div>
+            <div class="acc-avatar-btns">
+              <button class="secondary" id="btn-avatar-change" type="button">トプ画を変更</button>
+              <button class="secondary hidden" id="btn-avatar-remove" type="button">削除</button>
+            </div>
+            <input id="acc-avatar-file" type="file" accept="image/*" class="hidden" aria-label="トプ画の画像を選ぶ" />
+          </div>
           <div class="acc-profile-main">
             <div class="acc-name" id="acc-profile-name">ユーザー</div>
             <div class="acc-handle" id="acc-profile-handle"></div>
@@ -1043,6 +1074,16 @@
     function partnerLabelHtml(user, fallback = "表示名未設定のユーザー") {
       return esc(partnerNameText(user, fallback));
     }
+    // トプ画。未設定・読み込み失敗のときは頭文字アバターのまま見える。
+    function avatarHtml(user, cls = "partner-avatar") {
+      const name = publicName(user, "");
+      const h = String(user?.x_handle || "").replace(/^@+/, "").trim();
+      const ch = name ? [...name][0] : (h ? [...h][0].toUpperCase() : "枠");
+      const url = String(user?.avatar_url || "").trim();
+      const img = /^https:\/\//.test(url)
+        ? `<img class="avatar-img" src="${esc(url)}" alt="" loading="lazy" onerror="this.remove()" />` : "";
+      return `<span class="${cls}" aria-hidden="true">${esc(ch)}${img}</span>`;
+    }
 
     // ---- カレンダー保存（Googleカレンダー / ICS） ----
     // 開演時間があるライブはその時刻から2時間、無いライブは終日として保存する。
@@ -1221,10 +1262,17 @@
     async function fetchUsersMap(ids) {
       const uniqueIds = [...new Set((ids || []).filter(Boolean))];
       if (uniqueIds.length === 0) return;
-      const { data } = await supabase
+      let { data, error } = await supabase
         .from("users")
-        .select("id, display_name, x_handle, completed_count")
+        .select("id, display_name, x_handle, completed_count, avatar_url")
         .in("id", uniqueIds);
+      if (error) {
+        // avatar_urlカラム追加SQL（016）の実行前でも表示が壊れないようにする
+        ({ data } = await supabase
+          .from("users")
+          .select("id, display_name, x_handle, completed_count")
+          .in("id", uniqueIds));
+      }
       (data || []).forEach(u => userMap.set(u.id, u));
       await fetchRatingsMap(uniqueIds);
     }
@@ -1258,7 +1306,18 @@
       document.getElementById("acc-profile-name").textContent = displayName || "表示名未設定";
       document.getElementById("acc-name-notice")?.classList.toggle("hidden", Boolean(displayName) || !user);
       document.getElementById("acc-profile-handle").textContent = xHandle ? `@${xHandle}` : "";
-      document.getElementById("acc-avatar").textContent = displayName ? [...displayName][0] : "枠";
+      const accAvatar = document.getElementById("acc-avatar");
+      accAvatar.textContent = displayName ? [...displayName][0] : "枠";
+      const myAvatarUrl = String(me?.avatar_url || "").trim();
+      if (/^https:\/\//.test(myAvatarUrl)) {
+        const img = document.createElement("img");
+        img.className = "avatar-img";
+        img.src = myAvatarUrl;
+        img.alt = "";
+        img.onerror = () => img.remove();
+        accAvatar.appendChild(img);
+      }
+      document.getElementById("btn-avatar-remove")?.classList.toggle("hidden", !myAvatarUrl || !user);
       document.getElementById("acc-count").textContent = me?.completed_count ?? 0;
       const myRating = user ? ratingMap.get(user.id) : null;
       document.getElementById("acc-good").textContent = myRating?.good_count ?? 0;
@@ -1512,6 +1571,71 @@
 
       const { data } = supabase.storage.from("post-images").getPublicUrl(path);
       return data.publicUrl;
+    }
+
+    // トプ画: 公開バケット post-images の自分のフォルダに保存し、URLを
+    // users.avatar_url に入れる（表示は公開URL、署名は不要）。
+    // 中央を正方形に切り取って512pxのJPEGに圧縮する。
+    async function compressAvatar(file) {
+      if (!isImageFile(file)) throw new Error("画像ファイルを選んでください");
+      if (file.size > IMAGE_INPUT_MAX_BYTES)
+        throw new Error("画像が大きすぎます（50MBまで）。スクリーンショットを撮って送ってください");
+      let bmp;
+      try { bmp = await decodeImage(file); }
+      catch (e) { throw new Error("この形式の画像は使えません。スクリーンショットを撮って送ってください"); }
+      const w = bmp.naturalWidth || bmp.width, h = bmp.naturalHeight || bmp.height;
+      const side = Math.min(w, h), out = Math.min(512, side);
+      const canvas = document.createElement("canvas");
+      canvas.width = out; canvas.height = out;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, out, out);
+      ctx.drawImage(bmp, (w - side) / 2, (h - side) / 2, side, side, 0, 0, out, out);
+      if (bmp.close) bmp.close();
+      const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", 0.85));
+      if (!blob) throw new Error("画像の圧縮に失敗しました。スクリーンショットを撮って送ってください");
+      return new File([blob], "avatar.jpg", { type: "image/jpeg" });
+    }
+
+    function avatarPathFromUrl(url, userId) {
+      const marker = "/post-images/";
+      const i = String(url || "").indexOf(marker);
+      if (i < 0) return null;
+      const path = decodeURIComponent(String(url).slice(i + marker.length).split("?")[0]);
+      return path.startsWith(userId + "/") ? path : null;
+    }
+
+    async function setAvatar(file) {
+      const user = await ensureFreshUser();
+      const compressed = await compressAvatar(file);
+      const path = `${user.id}/avatar-${crypto.randomUUID()}.jpg`;
+      const { error: upError } = await supabase.storage
+        .from("post-images")
+        .upload(path, compressed, { upsert: false, contentType: "image/jpeg" });
+      if (upError) throw new Error(jpUploadError(upError));
+      const { data } = supabase.storage.from("post-images").getPublicUrl(path);
+      const oldPath = avatarPathFromUrl(userMap.get(user.id)?.avatar_url, user.id);
+      const { error } = await supabase.from("users")
+        .update({ avatar_url: data.publicUrl }).eq("id", user.id);
+      if (error) {
+        await supabase.storage.from("post-images").remove([path]);
+        throw new Error(/avatar_url/.test(error.message || "")
+          ? "トプ画の準備がまだ完了していません（管理者設定待ちです）"
+          : "保存エラー: " + error.message);
+      }
+      if (oldPath && oldPath !== path)
+        await supabase.storage.from("post-images").remove([oldPath]);
+    }
+
+    async function removeAvatar() {
+      const user = await ensureFreshUser();
+      const oldPath = avatarPathFromUrl(userMap.get(user.id)?.avatar_url, user.id);
+      const { error } = await supabase.from("users")
+        .update({ avatar_url: null }).eq("id", user.id);
+      if (error) throw new Error(/avatar_url/.test(error.message || "")
+        ? "トプ画の準備がまだ完了していません（管理者設定待ちです）"
+        : "削除エラー: " + error.message);
+      if (oldPath) await supabase.storage.from("post-images").remove([oldPath]);
     }
 
     // メッセージ画像: 非公開バケット message-images に保存し、表示は署名付きURLのみ。
@@ -1874,10 +1998,9 @@
         const yr = dObj ? `${dObj.getFullYear()}` : "";
         const authorName = publicName(author, "");
         const authorHandle = String(author?.x_handle || "").replace(/^@+/, "").trim();
-        const avatarChar = authorName ? [...authorName][0] : (authorHandle ? [...authorHandle][0].toUpperCase() : "枠");
         const hostLineHtml = isOwner
           ? `<span class="own-badge">自分の募集</span>`
-          : `<span class="host-avatar" aria-hidden="true">${esc(avatarChar)}</span><span class="host-name">${esc(authorName || (authorHandle ? "@" + authorHandle : "表示名未設定のユーザー"))}</span>${authorName && authorHandle ? `<span class="host-handle">@${esc(authorHandle)}</span>` : ""}${count > 0 ? `<span class="host-score">実績 ${count}</span>` : ""}`;
+          : `${avatarHtml(author, "host-avatar")}<span class="host-name">${esc(authorName || (authorHandle ? "@" + authorHandle : "表示名未設定のユーザー"))}</span>${authorName && authorHandle ? `<span class="host-handle">@${esc(authorHandle)}</span>` : ""}${count > 0 ? `<span class="host-score">実績 ${count}</span>` : ""}`;
         const isOpen = openPostId === p.id;
         return `
           <div class="item${sharedPostId && p.id === sharedPostId ? " shared-highlight" : ""}${isOpen ? " is-open" : ""}" data-post-card="${p.id}">
@@ -2306,7 +2429,7 @@
         else if (st === "agreed") statusHtml = `<span class="match-status agreed">合意済み</span>`;
         else statusHtml = `<span class="match-status done">${esc(statusLabel[st] || st)}</span>`;
 
-        const partnerLine = `${partnerLabelHtml(partner)}・実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}`;
+        const partnerLine = `${avatarHtml(partner)}${partnerLabelHtml(partner)}・実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}`;
 
         // 「招待するライブ」側のライブ単位表示用。自分が募集主のマッチだけを
         // そのライブの合意一覧に入れる。交換で自分が申請した場合は、成立後に
@@ -2328,7 +2451,7 @@
                data-open-match="${m.id}" role="button" tabindex="0"
                aria-label="${esc(partnerNameText(partner))}さんとの合意画面を開く">
             <div class="match-main">
-              <div class="match-title">${partnerLabelHtml(partner)}</div>
+              <div class="match-title">${avatarHtml(partner)}${partnerLabelHtml(partner)}</div>
               <div class="match-sub">実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}${exchangeNote ? `・${exchangeNote}` : ""}</div>
             </div>
             <div class="match-side">
@@ -2493,7 +2616,7 @@
               ${isNew ? `<span class="agree-card-kind">新しい申請</span>` : ""}
               <span class="agree-card-kind${isNew ? " plain" : ""}">${isExchange ? "交換申請" : "招待を受ける"}</span>
             </div>
-            <div class="agree-card-partner">${partnerLabelHtml(partner)} <span class="sub">実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</span></div>
+            <div class="agree-card-partner">${avatarHtml(partner)}${partnerLabelHtml(partner)} <span class="sub">実績 ${partner?.completed_count ?? 0}${ratingText ? `（${esc(ratingText)}）` : ""}</span></div>
             ${isExchange ? (exchangePost ? `
             <div class="agree-card-live"><span class="match-swap-mark">⇄</span><span class="live-date">${esc(postDateText(exchangePost))}</span> ${esc(exchangePost?.offer_group || "ライブ招待")}</div>
             <div class="agree-card-venue">${esc(exchangePost?.venue || "会場未定")}に招待されます</div>`
@@ -2772,6 +2895,7 @@
       await fetchUsersMap([partnerId]);
       const partner = userMap.get(partnerId);
 
+      document.getElementById("chat-avatar").innerHTML = avatarHtml(partner);
       document.getElementById("chat-title").textContent =
         `合意画面＆メッセージ：${partnerNameText(partner)}（実績 ${partner?.completed_count ?? 0}${ratingSummaryText(partnerId) ? `・${ratingSummaryText(partnerId)}` : ""}）`;
       setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
@@ -3640,6 +3764,44 @@
       document.getElementById("recovery-password").value = "";
       await refreshSession();
       await loadPosts();
+    };
+
+    document.getElementById("btn-avatar-change").onclick = () => {
+      if (!currentUser) return;
+      document.getElementById("acc-avatar-file").click();
+    };
+    document.getElementById("acc-avatar-file").onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file || !currentUser) return;
+      const accStatus = document.getElementById("acc-status");
+      accStatus.textContent = "トプ画を圧縮・アップロード中...";
+      try {
+        await setAvatar(file);
+        accStatus.textContent = "トプ画を設定しました";
+        userMap.delete(currentUser.id);
+        await refreshSession();
+        await loadPosts();
+      } catch (err) {
+        accStatus.textContent = err.message;
+        alert(err.message);
+      }
+    };
+    document.getElementById("btn-avatar-remove").onclick = async () => {
+      if (!currentUser) return;
+      if (!confirm("トプ画を削除しますか？")) return;
+      const accStatus = document.getElementById("acc-status");
+      accStatus.textContent = "トプ画を削除中...";
+      try {
+        await removeAvatar();
+        accStatus.textContent = "トプ画を削除しました";
+        userMap.delete(currentUser.id);
+        await refreshSession();
+        await loadPosts();
+      } catch (err) {
+        accStatus.textContent = err.message;
+        alert(err.message);
+      }
     };
 
     document.getElementById("btn-save-profile").onclick = async () => {
