@@ -2997,17 +2997,20 @@
       const exchangePost = exchangePostId ? postMap.get(exchangePostId) : null;
       const isHost = currentUser && match.host_id === currentUser.id;
       const partnerId = isHost ? match.guest_id : match.host_id;
+      // カレンダー保存は合意後だけ。合意前（申請中・合意待ち）と
+      // キャンセル済みでは出さない。completed（双方評価済み）も合意後のため出す。
+      const showCalendar = canChat(match);
       el.innerHTML = `
         <div class="agree-slot">
           <div class="agree-slot-label">招待枠（${isHost ? "あなたが招待する側" : "あなたが招待される側"}）</div>
           <div class="target-summary">${postDetailHtml(post)}</div>
-          ${calendarButtonsHtml(post, isHost ? "host" : "guest", partnerId, true)}
+          ${showCalendar ? calendarButtonsHtml(post, isHost ? "host" : "guest", partnerId, true) : ""}
         </div>
         ${exchangePost ? `
         <div class="agree-slot">
           <div class="agree-slot-label">交換招待枠（${isHost ? "あなたが招待される側" : "あなたが招待する側"}）</div>
           <div class="target-summary">${postDetailHtml(exchangePost)}</div>
-          ${calendarButtonsHtml(exchangePost, isHost ? "guest" : "host", partnerId, true)}
+          ${showCalendar ? calendarButtonsHtml(exchangePost, isHost ? "guest" : "host", partnerId, true) : ""}
         </div>` : ""}
       `;
     }
@@ -3264,6 +3267,7 @@
         if (activeMatch && activeMatch.id === data.id) {
           activeMatch = data;
           setStatusBadge(document.getElementById("chat-status-badge"), data.status);
+          renderTargetPostSummary(data);
           renderAgreementUI(data);
           syncChatGate(data);
           if (canChat(data)) {
@@ -3337,6 +3341,7 @@
       // 実績の加算はDBトリガー(007)が行う。クライアント側では加算しない（二重カウント防止）。
 
       setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
+      renderTargetPostSummary(activeMatch);
       renderAgreementUI(activeMatch);
       syncChatGate(activeMatch);
       userMap.clear();
@@ -3450,6 +3455,7 @@
         if (target.id === activeMatch.id) activeMatch = data; else activePairMatch = data;
       }
       setStatusBadge(document.getElementById("chat-status-badge"), activeMatch.status);
+      renderTargetPostSummary(activeMatch);
       renderAgreementUI(activeMatch);
       syncChatGate(activeMatch);
       if (!canChat(activeMatch)) unsubscribeChat();
