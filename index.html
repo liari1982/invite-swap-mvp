@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" href="data:," />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2036%2036%27%3E%3Crect%20width%3D%2736%27%20height%3D%2736%27%20fill%3D%27white%27%2F%3E%3Crect%20x%3D%272.5%27%20y%3D%272.5%27%20width%3D%2731%27%20height%3D%2731%27%20fill%3D%27none%27%20stroke%3D%27%23292524%27%20stroke-width%3D%273%27%2F%3E%3Cpath%20d%3D%27M9%2014H23M19%2010L24%2014L19%2018%27%20stroke%3D%27%23a63d40%27%20stroke-width%3D%272.8%27%20fill%3D%27none%27%2F%3E%3Cpath%20d%3D%27M27%2022H13M17%2018L12%2022L17%2026%27%20stroke%3D%27%23292524%27%20stroke-width%3D%272.8%27%20fill%3D%27none%27%2F%3E%3C%2Fsvg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@900&text=%E6%9E%A0%E3%83%81%E3%82%A7%E3%83%B3WAKU-CHEN&display=swap" rel="stylesheet" />
   <title>枠チェン｜ワンマン招待交換</title>
   <meta name="description" content="地下アイドルのワンマン招待枠を交換できるマッチングサイト。行きたいワンマンの招待枠を探したり、自分の招待枠を出したりできます。" />
   <meta property="og:type" content="website" />
@@ -483,12 +486,124 @@
     .established-actions{display:flex;flex-direction:column;gap:8px;margin-top:18px}
     .established-actions .primary{padding:13px;font-size:15px}
     .established-actions .secondary{width:100%;padding:11px}
+
+    /* ===== UI洗練 案B＋ロゴ（マーク案1・文字案1） =====
+       検索は下線、カテゴリは文字タブ、日付はチケット半券風、詳細は2列仕様表。
+       赤は月・現在位置・主ボタン・日程前後・要対応だけ。影・グラデーション・大きな角丸なし。 */
+    :root{--bg:#faf8f6;--ink:#292524;--muted:#8a807a;--line:#ece5e1;--red:#a63d40;--red-deep:#8c2f36}
+    body{background:var(--bg);font-feature-settings:"tnum"}
+    main{padding:0 16px}
+    header{border-bottom:1px solid var(--line)}
+    .header-inner{max-width:980px;padding:8px 16px;flex-wrap:nowrap}
+    .logo{gap:9px;flex:none}
+    .logo-mark-svg{display:block;flex:none}
+    .logo-text{font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;
+      font-size:19px;font-weight:900;letter-spacing:-.035em;line-height:1.15;color:var(--ink)}
+    .logo-text small{display:block;font-size:7.5px;font-weight:700;color:#a89d97;letter-spacing:.34em;line-height:1.3;margin:0}
+    .status-group{margin-left:auto;flex-wrap:nowrap}
+    #auth-badge{border:none;background:transparent;color:#5c5450;font-weight:700;padding:3px 2px}
+    .header-btn{border:none;background:transparent;color:var(--ink);font-weight:800;padding:5px 2px}
+    /* カテゴリ: 文字タブ＋短い赤下線＋件数 */
+    .category-nav{border-bottom:1px solid var(--line);margin:0 -16px;background:#fff}
+    .filter-chips{gap:18px;padding:0 16px}
+    .filter-chips button{padding:12px 1px 9px;font-size:13px;font-weight:400;color:var(--muted);
+      border:none;background:transparent;position:relative;width:auto}
+    .filter-chips button.active{color:var(--ink);font-weight:800;background:transparent;box-shadow:none}
+    .filter-chips button.active::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2.5px;background:var(--red)}
+    .cat-count{font-size:10.5px;color:#a89d97;font-weight:700;margin-left:3px}
+    /* 検索: 下線スタイル＋アイコン */
+    .search-box{background:#fff;border-bottom:none;margin:0 -16px;padding:14px 16px 0}
+    .search-box .toolbar{align-items:center;gap:9px;border-bottom:1.5px solid var(--ink);padding-bottom:7px}
+    .search-icon{width:17px;height:17px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;flex:none}
+    .toolbar input{border:none;background:transparent;padding:4px 0;font-size:15px}
+    .toolbar input:focus{border:none;box-shadow:none;background:transparent}
+    .search-box .toolbar button{border:none;background:transparent;width:auto;padding:4px 0;font-size:12px;font-weight:700;color:var(--muted)}
+    #btn-reload-posts{color:var(--red);font-weight:800}
+    /* 見出し帯をやめて素の見出しに */
+    .panel-head{background:transparent;border-left:none;margin:18px 0 0;padding:0;align-items:baseline;gap:10px}
+    #tab-board .panel-head{margin-top:16px}
+    .panel-title{font-size:18px;font-weight:800;letter-spacing:.02em}
+    .panel-sub{font-size:11.5px;color:#a89d97;font-weight:700}
+    #posts-count{margin-left:auto;font-size:12px;color:var(--muted);font-weight:700}
+    .list-head{display:none}
+    .notice{margin:0 -16px;padding:12px 16px;background:transparent}
+    .posted-card{margin:14px -16px 0}
+    /* 募集行: 半券風日付＋破線ミシン目 */
+    .item{padding:12px 2px 12px 0;border-bottom:1px solid var(--line);gap:4px;background:transparent}
+    .item.is-open{background:#fff;margin:0 -16px;padding:12px 16px 14px}
+    .item.shared-highlight{background:#fff;box-shadow:inset 3px 0 0 var(--red);padding-left:10px;padding-right:10px}
+    .item.is-open.shared-highlight{padding-left:16px;padding-right:16px}
+    .item-main{gap:14px;align-items:flex-start}
+    .date-badge{flex:0 0 52px;align-items:center;text-align:center;border-right:1px dashed #ddd2cc;padding:0 13px 0 0;line-height:1.15}
+    .date-badge .yr{order:0;font-size:9.5px;font-weight:700;color:#b3a8a2;letter-spacing:.08em}
+    .date-badge .mon{order:1;display:block;font-size:11px;font-weight:800;color:var(--red);letter-spacing:.1em}
+    .date-badge .day{order:2;display:block;font-size:27px;font-weight:800;letter-spacing:-.02em;margin:1px 0;color:var(--ink)}
+    .date-badge .dow{order:3;display:inline-block;font-size:10px;font-weight:700;color:var(--muted);
+      border:1px solid #e3d9d4;border-radius:2px;padding:0 5px;line-height:1.6}
+    .item-body{padding-top:2px;gap:0}
+    .swap-text{font-size:15.5px;font-weight:700;line-height:1.4}
+    .venue-line{font-size:12.5px;color:#5c5450;font-weight:400;margin-top:2px}
+    .host-line{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);min-width:0}
+    .host-avatar{width:20px;height:20px;border-radius:50%;background:#f3e3e0;color:var(--red-deep);
+      font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex:none}
+    .host-name{color:#5c5450;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .host-handle{color:#b3a8a2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .host-score{margin-left:auto;flex:none;font-size:10.5px;font-weight:800;color:#5c5450;
+      border:1px solid #e3d9d4;border-radius:2px;padding:1px 6px;background:#fff}
+    .own-badge{font-size:10.5px;font-weight:800;color:#fff;background:var(--ink);border-radius:2px;padding:2px 7px}
+    .relation-line{font-size:11.5px;font-weight:700;color:var(--red);border-left:2.5px solid var(--red);padding-left:7px;margin-top:7px}
+    .item-top{margin-top:4px}
+    .post-detail-toggle{flex:none;font-size:20px;color:#c4b8b2;font-weight:700;padding-top:6px;align-self:flex-start}
+    .post-detail-toggle.open{font-size:14px;color:var(--red);padding-top:8px}
+    /* 詳細: 写真全幅→2列仕様表→メモ→ボタン */
+    .post-detail{border-top:none;margin-top:13px;padding-top:0}
+    .post-detail .post-img{width:calc(100% + 32px);max-width:none;margin:0 -16px 4px;max-height:220px;border:none;border-radius:0}
+    .spec-table{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;margin:6px 0 0}
+    .spec-table>div{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px dotted #ddd2cc;min-width:0}
+    .spec-table dt{flex:0 0 44px;font-size:11px;font-weight:700;color:#a89d97;letter-spacing:.08em}
+    .spec-table dd{margin:0;font-size:13.5px;font-weight:700;word-break:break-word}
+    .spec-table dd.spec-red{color:var(--red)}
+    .post-detail .meta{margin-top:10px}
+    .item-actions{display:flex;gap:10px;justify-content:stretch;padding-top:14px;flex-wrap:wrap}
+    .item-actions .apply-exchange{flex:1;height:48px;border-radius:2px;border:1px solid var(--ink);
+      background:#fff;color:var(--ink);font-size:14.5px;font-weight:800;width:auto;padding:0 12px}
+    .item-actions .apply-invite{flex:1.35;height:48px;border-radius:2px;border:1px solid var(--red);
+      background:var(--red);color:#fff;font-size:14.5px;font-weight:800;width:auto;padding:0 12px}
+    .exchange-box{border-radius:2px;background:#fff}
+    /* 全体のトーン: 太さ900の多用を落とす */
+    button{border-radius:3px}
+    button.primary{background:var(--red)}
+    input,select,textarea{border-radius:3px}
+    .badge{border-radius:2px}
+    .match-group-head,.match-title,.match-live-line,.host-sec-head,.agree-cards-head{font-weight:800}
+    .match-date{border-right:1px dashed #ddd2cc}
+    .match-date .md{color:var(--ink);font-weight:800}
+    .match-live-line .live-date,.agree-card-live .live-date,.match-tool-head .tool-date{color:var(--red)}
+    .match-status,.host-count,.agree-card-kind{border-radius:2px}
+    .agree-card{border:1px solid var(--line);border-left:3px solid var(--red);background:#fff}
+    .match-role-tabs{border-bottom:1px solid var(--line)}
+    .match-role-tabs button.active{color:var(--ink);font-weight:800;box-shadow:inset 0 -2.5px 0 var(--red)}
+    .acc-avatar{background:#f3e3e0;color:var(--red-deep)}
+    .acc-name,.acc-stats .n{font-weight:800}
+    .established-mark{background:transparent;border-radius:0;width:auto;height:auto}
+    .established-title{font-weight:800}
+    /* 下部タブ: 現在位置は墨色＋赤い点 */
+    .bottom-nav{border-top:1px solid var(--line)}
+    .nav-btn{color:#a89d97;font-weight:700}
+    .nav-btn.active{color:var(--ink);background:transparent;box-shadow:none}
+    .nav-btn.active::before{content:"";position:absolute;top:5px;left:50%;transform:translateX(-50%);
+      width:4px;height:4px;border-radius:50%;background:var(--red)}
+    @media(max-width:560px){
+      .header-inner{padding:7px 16px;gap:8px}
+      .logo-text{font-size:18px}
+      #auth-badge{max-width:96px}
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="header-inner">
-      <a class="logo" href="#top"><span class="logo-mark" aria-hidden="true">⇄</span><span>枠チェン<small>WAKU-CHEN</small></span></a>
+      <a class="logo" href="#top" aria-label="枠チェン トップへ"><svg class="logo-mark-svg" width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><rect x="2.5" y="2.5" width="31" height="31" fill="none" stroke="#292524" stroke-width="3"/><path d="M9 14H23M19 10L24 14L19 18" stroke="#a63d40" stroke-width="2.8" fill="none" stroke-linecap="square"/><path d="M27 22H13M17 18L12 22L17 26" stroke="#292524" stroke-width="2.8" fill="none" stroke-linecap="square"/></svg><span class="logo-text">枠チェン<small>WAKU-CHEN</small></span></a>
       <div class="status-group">
         <span class="badge" id="auth-badge">未ログイン</span>
         <button class="header-btn" id="btn-header-account" type="button">
@@ -505,11 +620,11 @@
   <main>
     <nav class="category-nav" aria-label="条件で絞り込む">
       <div class="filter-chips">
-        <button type="button" data-category="all" class="active">すべて</button>
-        <button type="button" data-category="benefit">特典付き</button>
-        <button type="button" data-category="oneman">ワンマン</button>
-        <button type="button" data-category="birthday">生誕祭</button>
-        <button type="button" data-category="other">その他</button>
+        <button type="button" data-category="all" class="active">すべて<span class="cat-count" data-cat-count="all"></span></button>
+        <button type="button" data-category="benefit">特典付き<span class="cat-count" data-cat-count="benefit"></span></button>
+        <button type="button" data-category="oneman">ワンマン<span class="cat-count" data-cat-count="oneman"></span></button>
+        <button type="button" data-category="birthday">生誕祭<span class="cat-count" data-cat-count="birthday"></span></button>
+        <button type="button" data-category="other">その他<span class="cat-count" data-cat-count="other"></span></button>
       </div>
     </nav>
 
@@ -528,11 +643,13 @@
           </div>
         </div>
         <div class="panel-head">
-          <h2 class="panel-title">招待一覧（開催日が近い順）</h2>
+          <h2 class="panel-title">招待一覧</h2>
+          <span class="panel-sub">開催日が近い順</span>
           <span class="muted" id="posts-count"></span>
         </div>
         <div class="search-box">
           <div class="toolbar">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             <input id="search-input" type="search" placeholder="グループ名・会場・特典・メモ・投稿者で検索..." />
             <button class="secondary" id="btn-clear-search" type="button">クリア</button>
             <button class="secondary" id="btn-reload-posts" type="button">更新</button>
@@ -746,7 +863,7 @@
 
   <div class="established-backdrop hidden" id="established-backdrop">
     <div class="established-modal" role="dialog" aria-modal="true" aria-labelledby="established-title">
-      <div class="established-mark" aria-hidden="true">⇄</div>
+      <div class="established-mark" aria-hidden="true"><svg class="logo-mark-svg" width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><rect x="2.5" y="2.5" width="31" height="31" fill="none" stroke="#292524" stroke-width="3"/><path d="M9 14H23M19 10L24 14L19 18" stroke="#a63d40" stroke-width="2.8" fill="none" stroke-linecap="square"/><path d="M27 22H13M17 18L12 22L17 26" stroke="#292524" stroke-width="2.8" fill="none" stroke-linecap="square"/></svg></div>
       <h2 class="established-title" id="established-title">交換が成立しました</h2>
       <div class="established-body" id="established-body"></div>
       <div class="established-actions">
@@ -1635,7 +1752,22 @@
       return `あなたの募集（${postDateText(nearest)}）の${rel}`;
     }
 
+    function updateCategoryCounts() {
+      const counts = { all: allPosts.length, benefit: 0, oneman: 0, birthday: 0, other: 0 };
+      allPosts.forEach(p => {
+        const flags = postCategoryFlags(p);
+        if (flags.benefit) counts.benefit++;
+        if (flags.oneman) counts.oneman++;
+        if (flags.birthday) counts.birthday++;
+        if (!flags.oneman && !flags.birthday) counts.other++;
+      });
+      document.querySelectorAll("[data-cat-count]").forEach(el => {
+        el.textContent = counts[el.dataset.catCount] ?? "";
+      });
+    }
+
     function renderPosts() {
+      updateCategoryCounts();
       const q = (searchInput.value || "").trim().toLowerCase();
       const sorted = sortByNearestDate(allPosts);
 
@@ -1676,7 +1808,7 @@
           ? `<span class="muted">交換申請・招待を受けるにはログイン</span>`
           : isOwner
             ? ""
-            : `<button class="secondary" type="button" data-exchange-toggle="${p.id}" style="width:auto; padding:6px 12px; font-size:12.5px;">交換申請</button><button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:6px 12px; font-size:12.5px;">招待を受ける</button>`;
+            : `<button class="secondary apply-exchange" type="button" data-exchange-toggle="${p.id}">交換申請</button><button class="primary apply-invite" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}">招待を受ける</button>`;
         const exchangeBoxHtml = (currentUser && !isOwner)
           ? `<div class="exchange-box hidden" data-exchange-box="${p.id}">
               ${mine.length
@@ -1736,36 +1868,39 @@
           : "";
 
         const dObj = p.event_date ? new Date(p.event_date + "T00:00:00") : null;
-        const dow = dObj ? "日月火水木金土"[dObj.getDay()] + "曜" : "";
-        const md = dObj ? `${dObj.getMonth() + 1}/${dObj.getDate()}` : "未定";
+        const dow = dObj ? "日月火水木金土"[dObj.getDay()] : "";
+        const mon = dObj ? `${dObj.getMonth() + 1}月` : "日程";
+        const day = dObj ? `${dObj.getDate()}` : "未定";
         const yr = dObj ? `${dObj.getFullYear()}` : "";
+        const authorName = publicName(author, "");
+        const authorHandle = String(author?.x_handle || "").replace(/^@+/, "").trim();
+        const avatarChar = authorName ? [...authorName][0] : (authorHandle ? [...authorHandle][0].toUpperCase() : "枠");
+        const hostLineHtml = isOwner
+          ? `<span class="own-badge">自分の募集</span>`
+          : `<span class="host-avatar" aria-hidden="true">${esc(avatarChar)}</span><span class="host-name">${esc(authorName || (authorHandle ? "@" + authorHandle : "表示名未設定のユーザー"))}</span>${authorName && authorHandle ? `<span class="host-handle">@${esc(authorHandle)}</span>` : ""}${count > 0 ? `<span class="host-score">実績 ${count}</span>` : ""}`;
         const isOpen = openPostId === p.id;
         return `
-          <div class="item${sharedPostId && p.id === sharedPostId ? " shared-highlight" : ""}" data-post-card="${p.id}">
+          <div class="item${sharedPostId && p.id === sharedPostId ? " shared-highlight" : ""}${isOpen ? " is-open" : ""}" data-post-card="${p.id}">
             ${sharedNoteHtml}
             <div class="item-main post-row-toggle" data-post-toggle="${p.id}" role="button" tabindex="0" aria-expanded="${isOpen}" aria-label="${esc(p.offer_group)}の詳細を${isOpen ? "閉じる" : "開く"}">
-              <div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span></div>
+              <div class="date-badge"><span class="yr">${yr}</span><span class="mon">${mon}</span><span class="day">${day}</span>${dow ? `<span class="dow">${dow}</span>` : ""}</div>
               <div class="item-body">
                 <div class="swap-text">${esc(p.offer_group)}</div>
                 <div class="venue-line">${esc(p.venue || "会場未定")}</div>
-                <div class="item-top">
-                  <span>${partnerLabelHtml(author)}</span>
-                  ${isOwner ? `<span class="badge">自分の募集</span>` : ""}
-                  ${count > 0 ? `<span class="badge brand">実績 ${count}</span>` : ""}
-                  ${ratingSummaryHtml(p.author_id)}
-                  ${relationText ? `<span class="tag exchange-relation">${esc(relationText)}</span>` : ""}
-                </div>
+                <div class="host-line">${hostLineHtml}</div>
+                ${ratingSummaryHtml(p.author_id) ? `<div class="item-top">${ratingSummaryHtml(p.author_id)}</div>` : ""}
+                ${relationText ? `<div class="relation-line">${esc(relationText)}</div>` : ""}
               </div>
-              <span class="post-detail-toggle" aria-hidden="true">${isOpen ? "閉じる ⌃" : "詳細 ⌄"}</span>
+              <span class="post-detail-toggle${isOpen ? " open" : ""}" aria-hidden="true">${isOpen ? "⌃" : "›"}</span>
             </div>
             <div class="post-detail${isOpen ? "" : " hidden"}" data-post-detail="${p.id}">
               ${imageHtml}
-              <div class="tag-row">
-                <span class="tag policy">${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</span>
-                <span class="tag">特典: ${esc(p.benefit_summary || "-")}</span>
-                ${formatStartTime(p.start_time) ? `<span class="tag">${esc(formatStartTime(p.start_time))}開演</span>` : ""}
-                ${p.capacity ? `<span class="tag">定員 ${esc(p.capacity)}人</span>` : ""}
-              </div>
+              <dl class="spec-table">
+                <div><dt>チケ代</dt><dd class="spec-red">${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</dd></div>
+                <div><dt>特典</dt><dd>${esc(p.benefit_summary || "-")}</dd></div>
+                <div><dt>開演</dt><dd>${esc(formatStartTime(p.start_time) || "未定")}</dd></div>
+                <div><dt>定員</dt><dd>${p.capacity ? `${esc(p.capacity)}人` : "-"}</dd></div>
+              </dl>
               ${memoHtml}
               <div class="item-actions">${applyHtml}${ownerActions}${shareActions}</div>
               ${exchangeBoxHtml}
