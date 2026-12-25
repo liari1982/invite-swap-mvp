@@ -280,6 +280,15 @@
     .exchange-box label{margin:0 0 6px}
     .exchange-box .row{margin-top:8px}
     .tag.exchange-relation{background:#fdf3f2;color:#8c2f36;font-weight:800}
+    /* 招待一覧: 1件は細身の行、詳細を開くと写真・チケ代・特典・ボタン */
+    .item{padding:9px 0;gap:4px}
+    .post-row-toggle{cursor:pointer;align-items:center}
+    .post-row-toggle:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+    .post-detail-toggle{flex:0 0 auto;align-self:center;font-size:11.5px;font-weight:800;color:var(--red-deep);white-space:nowrap}
+    .post-detail{margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
+    .post-detail .post-img{max-height:220px;margin:0 0 8px}
+    .post-detail .tag-row{margin-top:0}
+    .post-detail .meta{margin-top:6px}
     .share-btn{width:auto;padding:5px 10px;font-size:12px;font-weight:800;background:#fff;color:var(--ink);border:1px solid #d8cfcb;cursor:pointer}
     .share-btn.x-share{background:#000;color:#fff;border-color:#000}
     .posted-card{order:-2;border:1px solid var(--line);border-left:4px solid var(--red);background:#fdfaf8;padding:14px 12px;margin:0 -12px 14px}
@@ -1537,6 +1546,7 @@
 
     const sharedPostId = new URLSearchParams(window.location.search).get("post");
     let sharedPostScrolled = false;
+    let openPostId = sharedPostId || null;
 
     function postShareUrl(postId) {
       return `https://wakuchen.com/?post=${encodeURIComponent(postId)}`;
@@ -1665,7 +1675,7 @@
         const applyHtml = !currentUser
           ? `<span class="muted">交換申請・招待を受けるにはログイン</span>`
           : isOwner
-            ? `<span class="badge">自分の募集</span>`
+            ? ""
             : `<button class="secondary" type="button" data-exchange-toggle="${p.id}" style="width:auto; padding:6px 12px; font-size:12.5px;">交換申請</button><button class="primary" type="button" data-apply-post="${p.id}" data-host-id="${p.author_id}" style="width:auto; padding:6px 12px; font-size:12.5px;">招待を受ける</button>`;
         const exchangeBoxHtml = (currentUser && !isOwner)
           ? `<div class="exchange-box hidden" data-exchange-box="${p.id}">
@@ -1729,36 +1739,52 @@
         const dow = dObj ? "日月火水木金土"[dObj.getDay()] + "曜" : "";
         const md = dObj ? `${dObj.getMonth() + 1}/${dObj.getDate()}` : "未定";
         const yr = dObj ? `${dObj.getFullYear()}` : "";
+        const isOpen = openPostId === p.id;
         return `
           <div class="item${sharedPostId && p.id === sharedPostId ? " shared-highlight" : ""}" data-post-card="${p.id}">
             ${sharedNoteHtml}
-            <div class="item-main">
-              <div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span>${formatStartTime(p.start_time) ? `<span class="start-time">${esc(formatStartTime(p.start_time))}開演</span>` : ""}</div>
+            <div class="item-main post-row-toggle" data-post-toggle="${p.id}" role="button" tabindex="0" aria-expanded="${isOpen}" aria-label="${esc(p.offer_group)}の詳細を${isOpen ? "閉じる" : "開く"}">
+              <div class="date-badge"><span class="dow">${dow}</span><span class="md">${md}</span><span class="yr">${yr}</span></div>
               <div class="item-body">
                 <div class="swap-text">${esc(p.offer_group)}</div>
                 <div class="venue-line">${esc(p.venue || "会場未定")}</div>
-                <div class="tag-row">
-                  <span class="tag policy">${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</span>
-                  <span class="tag">特典: ${esc(p.benefit_summary || "-")}</span>
-                  ${p.capacity ? `<span class="tag">定員 ${esc(p.capacity)}人</span>` : ""}
-                  ${relationText ? `<span class="tag exchange-relation">${esc(relationText)}</span>` : ""}
-                </div>
-                ${memoHtml}
                 <div class="item-top">
                   <span>${partnerLabelHtml(author)}</span>
+                  ${isOwner ? `<span class="badge">自分の募集</span>` : ""}
                   ${count > 0 ? `<span class="badge brand">実績 ${count}</span>` : ""}
                   ${ratingSummaryHtml(p.author_id)}
+                  ${relationText ? `<span class="tag exchange-relation">${esc(relationText)}</span>` : ""}
                 </div>
               </div>
+              <span class="post-detail-toggle" aria-hidden="true">${isOpen ? "閉じる ⌃" : "詳細 ⌄"}</span>
             </div>
-            ${imageHtml}
-            <div class="item-actions">${applyHtml}${ownerActions}${shareActions}</div>
-            ${exchangeBoxHtml}
-            ${editBoxHtml}
+            <div class="post-detail${isOpen ? "" : " hidden"}" data-post-detail="${p.id}">
+              ${imageHtml}
+              <div class="tag-row">
+                <span class="tag policy">${esc(policyLabel[p.ticket_policy] || p.ticket_policy)}</span>
+                <span class="tag">特典: ${esc(p.benefit_summary || "-")}</span>
+                ${formatStartTime(p.start_time) ? `<span class="tag">${esc(formatStartTime(p.start_time))}開演</span>` : ""}
+                ${p.capacity ? `<span class="tag">定員 ${esc(p.capacity)}人</span>` : ""}
+              </div>
+              ${memoHtml}
+              <div class="item-actions">${applyHtml}${ownerActions}${shareActions}</div>
+              ${exchangeBoxHtml}
+              ${editBoxHtml}
+            </div>
           </div>
         `;
       }).join("");
 
+      postsList.querySelectorAll("[data-post-toggle]").forEach(row => {
+        const togglePostDetail = () => {
+          openPostId = openPostId === row.dataset.postToggle ? null : row.dataset.postToggle;
+          renderPosts();
+        };
+        row.onclick = togglePostDetail;
+        row.onkeydown = e => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePostDetail(); }
+        };
+      });
       postsList.querySelectorAll("[data-apply-post]").forEach(btn => {
         btn.onclick = () => applyToPost(btn.dataset.applyPost, btn.dataset.hostId);
       });
