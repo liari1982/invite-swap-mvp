@@ -454,9 +454,7 @@
     .host-live.open>.host-live-head .match-chevron{transform:rotate(90deg)}
     .host-live-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
     .host-count{font-size:11px;font-weight:900;padding:2px 7px;border:1px solid var(--line);color:var(--muted);background:#fff;white-space:nowrap}
-    .host-count.action{background:var(--red);border-color:var(--red);color:#fff}
     .host-count.agreed{background:#fdf3f2;border-color:#e3c8c4;color:#8c2f36}
-    .host-count.unread{background:var(--red);border-color:var(--red);color:#fff}
     .host-live-body{padding:2px 2px 16px 12px;border-left:3px solid #f3e3e0;margin:0 0 6px 4px}
     .host-sec-head{display:flex;align-items:baseline;gap:8px;padding:14px 0 4px;font-size:13.5px;font-weight:900}
     .host-sec-head .count{font-size:12px;font-weight:700;color:var(--muted)}
@@ -2726,15 +2724,10 @@
         const { post, postId, entries, counts } = live;
         const open = openHostPostId === postId;
         const d = post?.event_date ? new Date(post.event_date + "T00:00:00") : null;
-        const badges = [
-          counts.waiting ? `<span class="host-count action">合意待ち ${counts.waiting}</span>` : "",
-          counts.cancelWaiting ? `<span class="host-count action" title="キャンセル申請の承認待ち">要対応 ${counts.cancelWaiting}</span>` : "",
-          counts.agreed ? `<span class="host-count agreed">合意済み ${counts.agreed}</span>` : "",
-          counts.unread ? `<span class="host-count unread">未読 ${counts.unread > 99 ? "99+" : counts.unread}</span>` : "",
-          counts.total === 0 ? `<span class="host-count">申請なし</span>` : "",
-          (counts.ended && !counts.waiting && !counts.agreed)
-            ? `<span class="host-count">終了 ${counts.ended}</span>` : "",
-        ].join("");
+        // ライブ行のバッジは合意人数だけ（0人でも出す。定員に対して
+        // 何人決まっているかが一覧で分かる）。合意待ち・要対応・未読は
+        // 切り替えタブのバッジと、開いた中身の合意カードで分かる。
+        const badges = `<span class="host-count agreed">合意 ${counts.agreed}人</span>`;
         let body = "";
         if (open) {
           const cards = state.agreeCards.filter(c => c.m.post_id === postId);
