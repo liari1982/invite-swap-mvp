@@ -949,6 +949,10 @@
     let currentUser = null;
     let chatImageFile = null;
     const broadcastImageFiles = new Map();
+    // 編集画面で選んだ画像。再描画（別の行を開く・検索等）で消えないよう保持する
+    const editImageFiles = new Map();
+    const editImageRemoved = new Set();
+    let openEditPostId = null;
     let activeMatch = null;
     let activePairMatch = null; // 交換ペアのもう一方（表示は1つにまとめる）
     let msgChannel = null;
@@ -1727,6 +1731,19 @@
       if (!currentUser) return alert("ログインしてください");
       const capacity = parseCapacity(cardEl.querySelector('[data-field="capacity"]').value);
       if (capacity === undefined) return alert("招待枠の定員は1以上の整数で入力してください");
+      // 編集画面の画像: 新しく選んだ画像があればアップロードして差し替え、
+      // 「画像を削除」が押されていれば外す。どちらでもなければ今の画像のまま。
+      const editFile = editImageFiles.get(postId)
+        || cardEl.querySelector("[data-edit-image]")?.files?.[0] || null;
+      const removeImage = !editFile && editImageRemoved.has(postId);
+      let newImageUrl = null;
+      if (editFile) {
+        try {
+          newImageUrl = await uploadPostImage(editFile);
+        } catch (e) {
+          return alert(e.message);
+        }
+      }
       const payload = {
         offer_group: cardEl.querySelector('[data-field="offer_group"]').value.trim(),
         event_date: cardEl.querySelector('[data-field="event_date"]').value,
@@ -1736,6 +1753,7 @@
         memo: cardEl.querySelector('[data-field="memo"]').value.trim() || null,
         capacity,
         ticket_policy: cardEl.querySelector('[data-field="ticket_policy"]').value,
+        ...(editFile ? { image_url: newImageUrl } : removeImage ? { image_url: null } : {}),
       };
       let { error } = await supabase
         .from("posts")
@@ -1755,6 +1773,15 @@
       }
 
       if (error) return alert("更新エラー: " + error.message);
+      if (editFile || removeImage) {
+        // 差し替え・削除した古い画像はStorageからも消す（自分のフォルダ分だけ）
+        const oldPath = avatarPathFromUrl(postMap.get(postId)?.image_url, currentUser.id);
+        if (oldPath) await supabase.storage.from("post-images").remove([oldPath]);
+      }
+      editImageFiles.delete(postId);
+      editImageRemoved.delete(postId);
+      openEditPostId = null;
+      openPostId = postId;
       await loadPosts();
     }
 
@@ -1963,7 +1990,7 @@
 
         const editBoxHtml = isOwner
           ? `
-            <div class="edit-box hidden" data-edit-box="${p.id}">
+            <div class="edit-box${openEditPostId === p.id ? "" : " hidden"}" data-edit-box="${p.id}">
               <label>出す側</label>
               <input data-field="offer_group" value="${esc(p.offer_group)}" />
               <div class="row row-date-venue">
@@ -1977,6 +2004,10 @@
               <input type="number" min="1" step="1" inputmode="numeric" data-field="capacity" value="${esc(p.capacity ?? "")}" placeholder="例：5" />
               <label>メモ</label>
               <input data-field="memo" value="${esc(p.memo || "")}" />
+              <label>画像（任意）</label>
+              <div data-edit-image-preview="${p.id}"></div>
+              <input type="file" accept="image/*" data-edit-image="${p.id}" aria-label="募集の画像を選ぶ" />
+              ${p.image_url ? `<div class="row" style="margin-top:6px;"><button class="secondary" type="button" data-remove-edit-image="${p.id}" style="width:auto; padding:5px 10px; font-size:12px;">${editImageRemoved.has(p.id) ? "画像の削除を取り消す" : "画像を削除"}</button></div>` : ""}
               <label>チケット代</label>
               <select data-field="ticket_policy">
                 <option value="negotiable" ${p.ticket_policy === "negotiable" ? "selected" : ""}>要相談</option>
@@ -2066,10 +2097,67 @@
         btn.onclick = () => deletePost(btn.dataset.deletePost);
       });
       postsList.querySelectorAll("[data-toggle-edit]").forEach(btn => {
-        btn.onclick = () => btn.closest("[data-post-card]").querySelector("[data-edit-box]").classList.toggle("hidden");
+        btn.onclick = () => {
+          const postId = btn.dataset.toggleEdit;
+          openEditPostId = openEditPostId === postId ? null : postId;
+          btn.closest("[data-post-card]").querySelector("[data-edit-box]").classList.toggle("hidden", openEditPostId !== postId);
+        };
       });
       postsList.querySelectorAll("[data-cancel-edit]").forEach(btn => {
-        btn.onclick = () => btn.closest("[data-post-card]").querySelector("[data-edit-box]").classList.add("hidden");
+        btn.onclick = () => {
+          const postId = btn.dataset.cancelEdit;
+          editImageFiles.delete(postId);
+          editImageRemoved.delete(postId);
+          if (openEditPostId === postId) openEditPostId = null;
+          btn.closest("[data-post-card]").querySelector("[data-edit-box]").classList.add("hidden");
+        };
+      });
+      // 編集画面の画像プレビュー（現在の画像／選んだ画像／削除予定）を描く
+      const renderEditImagePreview = (postId) => {
+        const preview = postsList.querySelector(`[data-edit-image-preview="${CSS.escape(postId)}"]`);
+        if (!preview) return;
+        const selected = editImageFiles.get(postId);
+        if (selected) {
+          renderImagePreview(preview, selected, () => {
+            editImageFiles.delete(postId);
+            renderEditImagePreview(postId);
+          });
+          return;
+        }
+        const post = postMap.get(postId);
+        if (post?.image_url && editImageRemoved.has(postId)) {
+          preview.innerHTML = '<div class="muted" style="margin:6px 0">保存すると画像が削除されます</div>';
+        } else if (post?.image_url) {
+          preview.innerHTML = `<div class="image-preview"><img src="${esc(post.image_url)}" alt="現在の画像" /><span class="muted">現在の画像</span></div>`;
+        } else {
+          preview.innerHTML = "";
+        }
+      };
+      postsList.querySelectorAll("[data-edit-image]").forEach(input => {
+        const postId = input.dataset.editImage;
+        renderEditImagePreview(postId);
+        input.onchange = async (e) => {
+          const file = e.target.files?.[0] || null;
+          if (!file) return;
+          const preview = postsList.querySelector(`[data-edit-image-preview="${CSS.escape(postId)}"]`);
+          try {
+            editImageFiles.set(postId, await prepareAttachedImage(file, preview));
+            editImageRemoved.delete(postId);
+          } catch (err) {
+            editImageFiles.delete(postId);
+            input.value = "";
+            alert(err.message);
+          }
+          renderEditImagePreview(postId);
+        };
+      });
+      postsList.querySelectorAll("[data-remove-edit-image]").forEach(btn => {
+        btn.onclick = () => {
+          const postId = btn.dataset.removeEditImage;
+          if (editImageRemoved.has(postId)) editImageRemoved.delete(postId);
+          else { editImageRemoved.add(postId); editImageFiles.delete(postId); }
+          renderPosts();
+        };
       });
       postsList.querySelectorAll("[data-save-edit]").forEach(btn => {
         btn.onclick = () => savePostEdit(btn.dataset.saveEdit, btn.closest("[data-post-card]"));
