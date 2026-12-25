@@ -102,7 +102,7 @@
     .item-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);flex-wrap:wrap;font-weight:700}
     .swap-text{font-size:17px;font-weight:900;word-break:break-word;line-height:1.4}
     .meta{font-size:13px;color:var(--muted);word-break:break-word}
-    .post-img{width:100%;max-height:200px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
+    .post-img{width:100%;height:auto;max-height:720px;object-fit:contain;background:#f7f2ef;border-radius:12px;border:1px solid var(--line);display:block}
     .item-actions{margin-top:auto;padding-top:8px;border-top:2px dashed var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .item-actions button{border-radius:999px}
     .edit-box{margin-top:8px;padding:14px;border:1.5px dashed #e0c2bd;border-radius:14px;background:#fdfaf8}
@@ -117,7 +117,7 @@
     .chat-empty{font-size:11.5px;color:var(--muted)}
     .msg-image{display:block;max-width:220px;width:100%;height:auto;border-radius:4px;margin-top:4px}
     .image-preview{display:flex;align-items:center;gap:8px;margin:6px 0}
-    .image-preview img{width:56px;height:56px;object-fit:cover;border:1px solid var(--line);border-radius:4px}
+    .image-preview img{width:56px;height:56px;object-fit:contain;background:#f7f2ef;border:1px solid var(--line);border-radius:4px}
     .image-preview .secondary{width:auto;padding:4px 10px;font-size:12px}
     .attach-label{display:inline-block;width:auto;align-self:flex-start;border:1px solid var(--line);border-radius:4px;padding:6px 10px;font-size:12.5px;cursor:pointer;background:#fff;margin:6px 0 0}
     .msg{padding:9px 13px;border-radius:16px 16px 16px 5px;margin-bottom:9px;background:#fff;border:1px solid var(--line);font-size:14px;max-width:88%;align-self:flex-start;word-break:break-word}
@@ -289,7 +289,7 @@
     .post-row-toggle:focus-visible{outline:2px solid var(--red);outline-offset:2px}
     .post-detail-toggle{flex:0 0 auto;align-self:center;font-size:11.5px;font-weight:800;color:var(--red-deep);white-space:nowrap}
     .post-detail{margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
-    .post-detail .post-img{max-height:220px;margin:0 0 8px}
+    .post-detail .post-img{max-height:720px;margin:0 0 8px}
     .post-detail .tag-row{margin-top:0}
     .post-detail .meta{margin-top:6px}
     .share-btn{width:auto;padding:5px 10px;font-size:12px;font-weight:800;background:#fff;color:var(--ink);border:1px solid #d8cfcb;cursor:pointer}
@@ -557,7 +557,8 @@
     .post-detail-toggle.open{font-size:14px;color:var(--red);padding-top:8px}
     /* 詳細: 写真全幅→2列仕様表→メモ→ボタン */
     .post-detail{border-top:none;margin-top:13px;padding-top:0}
-    .post-detail .post-img{width:calc(100% + 32px);max-width:none;margin:0 -16px 4px;max-height:220px;border:none;border-radius:0}
+    .post-detail .post-img{width:calc(100% + 32px);max-width:none;margin:0 -16px 4px;max-height:720px;border:none;border-radius:0}
+    .post-img-link{display:block;cursor:zoom-in}
     .spec-table{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;margin:6px 0 0}
     .spec-table>div{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px dotted #ddd2cc;min-width:0}
     .spec-table dt{flex:0 0 44px;font-size:11px;font-weight:700;color:#a89d97;letter-spacing:.08em}
@@ -767,6 +768,7 @@
         <input id="memo" placeholder="例：整理番号相談可 / 当日手渡し希望" />
         <label>画像添付（任意）</label>
         <input id="post_image" type="file" accept="image/*" />
+        <div id="post-image-preview"></div>
         <label>チケット代</label>
         <select id="ticket_policy">
           <option value="negotiable">要相談</option>
@@ -1976,7 +1978,7 @@
           : "";
 
         const memoHtml = p.memo ? `<div class="meta">メモ: ${esc(p.memo)}</div>` : "";
-        const imageHtml = p.image_url ? `<img class="post-img" src="${esc(p.image_url)}" alt="添付画像" />` : "";
+        const imageHtml = p.image_url ? `<a class="post-img-link" href="${esc(p.image_url)}" target="_blank" rel="noopener" aria-label="画像を拡大表示"><img class="post-img" src="${esc(p.image_url)}" alt="ライブ画像（タップで拡大）" loading="lazy" /></a>` : "";
 
         const shareActions = isOwner
           ? `<button class="share-btn x-share" type="button" data-share-x="${p.id}">Xでシェア</button><button class="share-btn" type="button" data-copy-link="${p.id}">リンクコピー</button>`
@@ -3920,6 +3922,14 @@
       await loadPosts();
     };
 
+    document.getElementById("post_image").onchange = (e) => {
+      const file = e.target.files?.[0] || null;
+      renderImagePreview(document.getElementById("post-image-preview"), file, () => {
+        document.getElementById("post_image").value = "";
+        renderImagePreview(document.getElementById("post-image-preview"), null, () => {});
+      });
+    };
+
     document.getElementById("btn-post").onclick = async () => {
       if (!currentUser) return alert("ログインしてください");
       const postStatus = document.getElementById("post-status");
@@ -3970,6 +3980,7 @@
 
       postStatus.textContent = droppedFields.length ? `投稿しました。ただし${droppedFields.join("・")}はまだ保存できません（管理者の設定待ちです）` : "";
       document.getElementById("post_image").value = "";
+      renderImagePreview(document.getElementById("post-image-preview"), null, () => {});
       document.getElementById("capacity").value = "";
       document.getElementById("start_time").value = "";
       await loadPosts();
