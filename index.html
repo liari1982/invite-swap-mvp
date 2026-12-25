@@ -1700,18 +1700,98 @@
       }
     }
 
+    // 募集削除の可否判定。関係するマッチ（受けた申請・交換で提示した申請）を
+    // 交換ペア単位にまとめ、合意済み／合意前／キャンセル済みの件数を数える。
+    // 合意済み（agreed・completed、双方合意済み）が1件でもあれば削除不可。
+    function classifyPostDeletion(matches, postId) {
+      const related = (matches || []).filter(m =>
+        m.post_id === postId || exchangePostIdOf(m) === postId);
+      const result = { agreed: 0, waiting: 0, cancelled: 0 };
+      for (const group of matchGroups(related)) {
+        const rows = [group.primary, group.pair].filter(Boolean);
+        const isAgreed = rows.some(m => {
+          const ag = m.agreement || {};
+          return m.status === "agreed" || m.status === "completed"
+            || (m.status !== "cancelled" && ag.host_agreed && ag.guest_agreed);
+        });
+        if (isAgreed) result.agreed += 1;
+        else if (rows.some(m => m.status === "negotiating")) result.waiting += 1;
+        else result.cancelled += 1;
+      }
+      return result;
+    }
+
     async function deletePost(postId) {
       if (!currentUser) return alert("ログインしてください");
-      if (!confirm("この募集を削除しますか？")) return;
 
-      const { error } = await supabase
-        .from("posts")
-        .delete()
-        .eq("id", postId)
-        .eq("author_id", currentUser.id);
+      // 最新の関係マッチを取り直して、合意済みかどうかと確認文言を決める。
+      // 取得に失敗しても、削除自体はRPC側で合意有無を再確認する。
+      let related = null;
+      let rawRelatedCount = null;
+      const { data: fresh, error: fetchError } = await supabase
+        .from("matches")
+        .select("*")
+        .or(`post_id.eq.${postId},exchange_post_id.eq.${postId}`);
+      if (!fetchError && fresh) {
+        rawRelatedCount = fresh.length;
+        related = fresh.filter(m => !isWithdrawn(m));
+      } else if (fetchError && /exchange_post_id|schema cache/i.test(fetchError.message || "")) {
+        const { data: byPost } = await supabase
+          .from("matches").select("*").eq("post_id", postId);
+        if (byPost) {
+          const offered = allMatches.filter(m => exchangePostIdOf(m) === postId);
+          rawRelatedCount = byPost.length + offered.length;
+          related = [...byPost, ...offered].filter(m => !isWithdrawn(m));
+        }
+      }
+      if (!related) {
+        related = allMatches.filter(m =>
+          m.post_id === postId || exchangePostIdOf(m) === postId);
+      }
 
-      if (error) return alert("削除エラー: " + error.message);
+      const counts = classifyPostDeletion(related, postId);
+      if (counts.agreed > 0) {
+        return alert("合意済みの相手がいるため削除できません。\n合意を取りやめる場合は、合意画面からキャンセル申請してください。");
+      }
+
+      let confirmText = "この募集を削除しますか？";
+      if (counts.waiting > 0) {
+        confirmText += `\n申請 ${counts.waiting}件も取り消され、相手の一覧からも消えます。`;
+      }
+      if (counts.cancelled > 0) {
+        confirmText += "\nキャンセル済みの履歴も一緒に消えます。";
+      }
+      if (!confirm(confirmText)) return;
+
+      const { error } = await supabase.rpc("delete_post_if_no_agreed", {
+        p_post_id: postId
+      });
+
+      if (error) {
+        // SQL(018)未実行時はRPCが無い。申請が付いていない募集だけ従来通り消す。
+        // 申請が付いた募集は、合意済みまで消してしまわないようここでは消さない。
+        if (/delete_post_if_no_agreed|schema cache|could not find the function/i.test(error.message || "")) {
+          if (rawRelatedCount === 0) {
+            const { error: directError } = await supabase
+              .from("posts")
+              .delete()
+              .eq("id", postId)
+              .eq("author_id", currentUser.id);
+            if (directError) return alert("削除エラー: " + directError.message);
+            await loadPosts();
+            await loadMatches();
+            return;
+          }
+          return alert("削除の準備がまだ完了していません（管理者設定待ちです）。\n申請が付いた募集はまだ削除できません。");
+        }
+        if (/合意済みの相手がいるため削除できません/.test(error.message || "")) {
+          return alert("合意済みの相手がいるため削除できません。\n合意を取りやめる場合は、合意画面からキャンセル申請してください。");
+        }
+        return alert("削除エラー: " + error.message);
+      }
+
       await loadPosts();
+      await loadMatches();
     }
 
     // 定員入力の検証: 空欄はnull（未設定）、1以上の整数のみ。無効ならundefined
